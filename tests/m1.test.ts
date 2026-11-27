@@ -110,7 +110,18 @@ test('formulir uji hanya tersedia pada Preview yang diaktifkan dan menolak POST 
   const form = await browserProbe.fetch(new Request(url));
   assert.equal(form.status, 200);
   assert.match(form.headers.get('Cache-Control') ?? '', /no-store/);
+  assert.equal(form.headers.get('Referrer-Policy'), 'same-origin');
   assert.match(await form.text(), /Jalankan uji/);
-  const crossOrigin = new Request(url, { method: 'POST', headers: { Origin: 'https://other.test' } });
-  assert.equal((await browserProbe.fetch(crossOrigin)).status, 403);
+  for (const origin of ['https://other.test', 'null']) {
+    const crossOrigin = new Request(url, { method: 'POST', headers: { Origin: origin } });
+    assert.equal((await browserProbe.fetch(crossOrigin)).status, 403);
+  }
+  const sameOrigin = new Request(url, {
+    method: 'POST',
+    headers: { Origin: 'https://example.test' },
+    body: new URLSearchParams({ nim: '0', password: ' ' }),
+  });
+  const result = await browserProbe.fetch(sameOrigin);
+  assert.equal(result.status, 200);
+  assert.match(await result.text(), /SIAKAD belum dihubungi/);
 });
