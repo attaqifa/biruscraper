@@ -43,9 +43,9 @@ export function readAssignment(page: Page, id: string) {
   return { status, due: due ?? null };
 }
 
-export async function runOnce(config: ReturnType<typeof settings>, transport: typeof fetch = fetch) {
+export async function runOnce(config: ReturnType<typeof settings>, transport: typeof fetch = fetch, signal?: AbortSignal) {
   // A new cookie jar on every invocation, including the second verification run.
-  const session = new CampusSession(transport);
+  const session = new CampusSession(transport, signal);
   const start = performance.now();
   let stage = 'login SIAKAD';
   try {

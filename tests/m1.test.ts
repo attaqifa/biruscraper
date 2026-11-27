@@ -3,6 +3,7 @@ import test from 'node:test';
 import { campusUrl, MOODLE, SIAKAD, SPADA } from '../src/campus.ts';
 import { readAssignment, runOnce, settings } from '../src/m1.ts';
 import handler from '../api/m1.ts';
+import browserProbe from '../api/m1-browser.ts';
 
 const config = { nim: '999000', password: 'dummy', course: 'Kelas Contoh', id: '42', status: 'Submitted for grading', due: 'Friday, 4 December 2026, 10:00 AM' };
 const assignment = MOODLE + '/mod/assign/view.php?id=42';
@@ -89,4 +90,27 @@ test('fungsi Preview menolak akses tanpa otorisasi dan semua akses di Production
   assert.equal((await handler.fetch(request('POST', token))).status, 503);
   process.env.VERCEL_ENV = 'production';
   assert.equal((await handler.fetch(request('POST', token))).status, 404);
+});
+
+test('formulir uji hanya tersedia pada Preview yang diaktifkan dan menolak POST dari origin lain', async t => {
+  const env = process.env.VERCEL_ENV;
+  const probe = process.env.M1_BROWSER_PROBE;
+  t.after(() => {
+    if (env === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = env;
+    if (probe === undefined) delete process.env.M1_BROWSER_PROBE; else process.env.M1_BROWSER_PROBE = probe;
+  });
+  const url = 'https://example.test/api/m1-browser';
+  process.env.VERCEL_ENV = 'production';
+  process.env.M1_BROWSER_PROBE = '1';
+  assert.equal((await browserProbe.fetch(new Request(url))).status, 404);
+  process.env.VERCEL_ENV = 'preview';
+  delete process.env.M1_BROWSER_PROBE;
+  assert.equal((await browserProbe.fetch(new Request(url))).status, 404);
+  process.env.M1_BROWSER_PROBE = '1';
+  const form = await browserProbe.fetch(new Request(url));
+  assert.equal(form.status, 200);
+  assert.match(form.headers.get('Cache-Control') ?? '', /no-store/);
+  assert.match(await form.text(), /Jalankan uji/);
+  const crossOrigin = new Request(url, { method: 'POST', headers: { Origin: 'https://other.test' } });
+  assert.equal((await browserProbe.fetch(crossOrigin)).status, 403);
 });
