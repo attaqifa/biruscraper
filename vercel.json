@@ -1,0 +1,5 @@
+{
+  "framework": null,
+  "outputDirectory": "public",
+  "functions": { "api/m1.ts": { "maxDuration": 120 } }
+}
