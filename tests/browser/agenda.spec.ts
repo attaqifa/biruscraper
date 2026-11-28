@@ -47,7 +47,10 @@ test('masuk, periksa tugas, perbarui, putuskan koneksi dan keluar', async ({ pag
     if (input.action === 'logout') signedIn = false;
     return route.fulfill({ json: { ok: true } });
   });
+  let finishWorker: () => void;
+  const workerMayFinish = new Promise<void>(resolve => { finishWorker = resolve; });
   await page.route('**/api/member-sync', async route => {
+    await workerMayFinish;
     refreshes++; data.account.sync = 'partial'; data.courses[1].state = 'partial';
     await route.fulfill({ json: { status: 'partial' } });
   });
@@ -67,6 +70,11 @@ test('masuk, periksa tugas, perbarui, putuskan koneksi dan keluar', async ({ pag
   await page.getByLabel('Cari judul tugas').fill('Analisis');
   await expect(page.getByText('Sudah dikumpulkan', { exact: true }).last()).toBeVisible();
   await page.getByRole('button', { name: 'Perbarui sekarang' }).click();
+  try {
+    await expect(page.getByRole('status')).toHaveText('Menunggu giliran.');
+  } finally {
+    finishWorker!();
+  }
   await expect(page.getByRole('status')).toContainText('Sebagian data tertunda');
   expect(refreshes).toBe(1);
   await page.getByRole('button', { name: 'Akun', exact: true }).click();

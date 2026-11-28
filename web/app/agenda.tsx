@@ -34,7 +34,9 @@ export function Agenda({ data, openSettings, refresh, disabled, retry }: { data:
   const connected = account.connection === 'connected';
   const working = account.sync === 'running' || account.sync === 'queued';
   const started = !!account.last_complete_at || data.courses.some(c => c.state === 'complete');
-  const completed = data.courses.filter(c => c.state === 'complete' && account.last_attempt_at && c.checked_at >= account.last_attempt_at).length;
+  const attemptStart = account.last_attempt_at ? Date.parse(account.last_attempt_at) : null;
+  const completed = account.sync === 'running' && attemptStart !== null
+    ? data.courses.filter(c => c.state === 'complete' && Date.parse(c.checked_at) >= attemptStart).length : 0;
   const row = (t: Task) => <TaskRow key={t.id} task={t} course={names.get(t.course_key) ?? 'Mata kuliah'}/>;
   const reset = () => { filterCourse(''); filterStatus(''); search(''); };
   const day = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'long', weekday: 'long' }).format(now);
