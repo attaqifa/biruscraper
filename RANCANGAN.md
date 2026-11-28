@@ -83,6 +83,8 @@ Deployment awal dari `main` berhasil dibuat di Vercel tanpa kredensial kampus. U
 
 Uji laptop pada 28 November 2026 membaca delapan kelas tertaut dalam 17,786 detik termasuk login dan pembukaan galeri. Pemrosesan tiap kelas tertaut memakan 0,316–4,360 detik. Dari 36 tautan, 30 ID tugas unik terbaca. Sebanyak 21 tugas sudah dikumpulkan, sembilan belum ada pengumpulan, dan empat tidak mencantumkan tenggat. Tiga kelas tertaut berisi nol tugas dan satu kelas belum tertaut. Pada sesi terpisah, pembandingan langsung terhadap HTML Moodle cocok untuk daftar ID di kedelapan kelas serta status pengumpulan, status penilaian, dan tenggat di semua 30 detail. Uji sintetis mencakup draf, status baru, serta halaman login yang dikembalikan sebagai HTTP 200.
 
+**M2 lulus pada 28 November 2026.** Uji Vercel Preview membaca 30 dari 30 tugas unik dalam 36,173 detik. Galeri Spada terbuka setelah 6,710 detik dan pembacaan per kelas tertaut memakan 0,538–8,003 detik. Jumlah tugas per kelas, enam tautan berulang, 21 tugas terkumpul, sembilan tanpa pengumpulan, dan empat tanpa tenggat cocok dengan uji laptop. Satu kelas tercatat belum tertaut. Durasi tersebut diukur pada satu kali sinkronisasi satu akun.
+
 Pembaca M2 menggunakan galeri yang langsung terbuka di Spada dan format topik Moodle yang teramati. Jika daftar kelas atau cakupan halamannya tidak dapat dipastikan, hasil ditandai gagal. Teks tenggat disimpan sebagaimana tampil di Moodle. Konversi zona waktu dan pengelompokan berdasarkan hari menyusul setelah zona sumber dikonfirmasi.
 
 | Milestone | Hasil | Kriteria lulus |
