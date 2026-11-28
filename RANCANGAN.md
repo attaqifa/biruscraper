@@ -15,7 +15,7 @@ Mulai dengan akun sendiri, lalu bagikan alamat Biruscraper kepada teman setelah 
 5. **Perbarui atau pulihkan koneksi.** Sinkronisasi dijadwalkan setiap 30 menit sebagai interval awal. Tombol **Perbarui sekarang** memicu pekerjaan yang sama. Saat sesi kampus habis, server mencoba login ulang satu kali. Jika perlu tindakan pemilik, dasbor menampilkan **Hubungkan kembali**, alasan, dan hasil terakhir yang tersedia.
 6. **Matikan sinkronisasi atau keluar.** Memutus koneksi menghentikan sinkronisasi, menghapus kredensial kampus yang tersimpan, dan membatalkan pekerjaan aktif. Pemilik masih dapat membaca daftar tugas terakhir. Aksi **Keluar** mengakhiri sesi web di perangkat tersebut. Sinkronisasi yang telah diaktifkan dapat berjalan setelah pengguna keluar.
 
-## Beranda yang cocok untuk HP
+## Beranda untuk HP dan laptop
 
 | Pertanyaan pengguna | Jawaban di layar pertama |
 |---|---|
@@ -124,3 +124,11 @@ Skema pada proyek uji diterapkan melalui SQL Editor Supabase. Riwayat migrasi CL
 | M5 · Uji pemakaian harian dengan teman | Uji coba terbatas dengan akun SIAKAD masing-masing | Setelah M3 lulus, satu teman masuk dengan akun miliknya dan mengaktifkan sinkronisasi. Tutup browser dan periksa hasil dua siklus terjadwal dari HP. Cocokkan tiap dasbor dengan LMS masing-masing. Uji pemulihan saat sesi nyata kedaluwarsa. Pastikan ketika satu anggota memutus koneksi, anggota lain tetap menerima pembaruan dan tidak ada kredensial kampus di log, tabel tugas, atau respons web. |
 
 Versi pertama siap digunakan ketika pemilik bisa membuka satu tautan dari HP, menemukan tugas yang perlu diperiksa, dan mengetahui kapan setiap informasi berhasil dibaca. Pengingat tenggat dan pengumuman kampus dapat ditambahkan sesudah ketepatan data dan pembaruan dari hosting terbukti.
+
+### Mengulangi M4
+
+Dasbor Next.js ada di halaman utama. Untuk pengembangan lokal, jalankan `npm ci` dan `npm run dev`. Untuk login nyata di localhost, lingkungan server perlu konfigurasi anggota dan pekerja M3 dari proyek uji, yang dapat disimpan di `.env.local`. Terapkan migrasi tenggat setelah empat migrasi M3. Vercel menjalankan `npm run build` dan menyajikan berkas statis dari `web/out`. Data pribadi diambil melalui sesi pada `/api/member`. Tombol pembaruan dan antrean login membangunkan pekerja milik sesi melalui `/api/member-sync`.
+
+Uji browser `npm run test:ui` menjalankan alur yang sama pada viewport laptop 1440 × 960 dan HP 390 × 844, memakai Chrome serta data sintetis. Jalankan juga `npm test`, `npm run typecheck`, dan `npm run build`. Untuk uji hosting, bandingkan judul, tenggat, dan status akun uji dengan halaman tugas Moodle.
+
+Pada uji baca lokal 28 November 2026, 23 dari 30 tugas memiliki waktu yang cocok antara teks detail dan peristiwa kalender Moodle untuk ID tugas yang sama. Tiga tenggat ditampilkan sesuai teks sumber dengan keterangan “Tenggat perlu diperiksa”, dan empat tugas tidak memiliki tenggat. Pemindaian berlangsung 28,6 detik. Data dari sinkronisasi sebelum M4 tetap terbaca dan dapat diperiksa dengan pembaruan berikutnya.

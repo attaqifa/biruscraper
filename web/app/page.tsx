@@ -1,0 +1,132 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { ArrowRight, BookMarked, CalendarDays, ChevronLeft, Eye, EyeOff, Layers2, LockKeyhole, Settings2 } from 'lucide-react';
+import { Agenda } from './agenda';
+import { type Snapshot } from './model';
+
+class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) { super(message); this.status = status; }
+}
+async function request(path: string, input?: object) {
+  const response = await fetch(path, { method: input ? 'POST' : 'GET', cache: 'no-store', credentials: 'same-origin',
+    ...(input ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) } : {}) });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw new ApiError(response.status, error.error ?? (response.status === 404 ? 'Layanan akun belum diaktifkan pada lingkungan ini.' : 'Permintaan belum berhasil. Silakan coba lagi.'));
+  }
+  return response.status === 204 ? null : response.json();
+}
+const message = (e: unknown) => e instanceof ApiError ? e.message : 'Koneksi terputus. Periksa jaringan lalu coba lagi.';
+
+function Brand() {
+  return <span className="brand"><span className="mark" aria-hidden="true"><i/><i/><i/></span>Biruscraper</span>;
+}
+type Action = (input: Record<string, unknown>) => Promise<boolean>;
+function Credentials({ link = false, busy, action }: { link?: boolean; busy: boolean; action: Action }) {
+  const [visible, show] = useState(false);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    const ok = await action({ action: link ? 'link' : 'login', nim: String(fields.get('nim')).trim(), password: fields.get('password'),
+      ...(link ? {} : { autoSync: fields.has('consent') }) });
+    if (ok) form.reset();
+  }
+  return <form onSubmit={submit} className="credentials">
+    <label>NIM<input name="nim" inputMode="numeric" autoComplete="username" pattern="[0-9]{1,30}" maxLength={30} placeholder="Masukkan NIM" required/></label>
+    <label>Kata sandi SIAKAD<span className="password"><input name="password" type={visible ? 'text' : 'password'} autoComplete="current-password" maxLength={256} required placeholder="Masukkan kata sandi"/>
+      <button type="button" className="eye" aria-label={visible ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'} onClick={() => show(!visible)}>{visible ? <EyeOff/> : <Eye/>}</button></span></label>
+    <label className="choice"><input type="checkbox" name="consent" required={link}/><span><strong>Izinkan sinkronisasi tugas</strong><small>Simpan kredensial kampus secara terenkripsi agar Biruscraper dapat memperbarui tugas.</small></span></label>
+    <button className="primary" disabled={busy}>{busy ? 'Memeriksa akun…' : link ? 'Hubungkan akun' : 'Masuk dengan SIAKAD'}<ArrowRight size={18}/></button>
+  </form>;
+}
+
+function Cover() {
+  return <div className="cover"><div className="folio" aria-hidden="true"><i/><i/><i/><span className="spine"/><span className="folio-lines"/></div>
+    <div><h2>Agenda tugas</h2><p>Tenggat, pengumpulan, dan mata kuliahmu dalam satu tempat.</p></div></div>;
+}
+
+export default function Page() {
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [settings, setSettings] = useState(false);
+  const [confirmDisconnect, confirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [workerFailed, setWorkerFailed] = useState(false);
+  const sequence = useRef(0);
+  const actionLock = useRef(false);
+  const worker = useRef(false);
+  const load = useCallback(async () => {
+    const id = ++sequence.current;
+    try {
+      const data: Snapshot = await request('/api/member');
+      if (id === sequence.current) setSnapshot(data);
+    } catch (e) {
+      if (id !== sequence.current) return;
+      if (e instanceof ApiError && (e.status === 401 || e.status === 404)) {
+        setSnapshot(null); setSettings(false); confirm(false);
+      } else setError(message(e));
+    } finally { if (id === sequence.current) setLoaded(true); }
+  }, []);
+  useEffect(() => {
+    void load();
+    const restore = (event: PageTransitionEvent) => { if (event.persisted) { setSnapshot(null); setLoaded(false); void load(); } };
+    window.addEventListener('pageshow', restore);
+    return () => { sequence.current++; window.removeEventListener('pageshow', restore); };
+  }, [load]);
+  const working = snapshot?.account.sync === 'queued' || snapshot?.account.sync === 'running';
+  useEffect(() => {
+    if (!working || workerFailed) return;
+    let active = true;
+    async function wake() {
+      if (worker.current || !active) return;
+      worker.current = true;
+      try { await request('/api/member-sync', {}); }
+      catch (e) { if (active) { setError(message(e)); setWorkerFailed(true); } }
+      finally { worker.current = false; if (active) void load(); }
+    }
+    void wake();
+    const updates = window.setInterval(load, 4000);
+    const retry = window.setInterval(wake, 15000);
+    return () => { active = false; clearInterval(updates); clearInterval(retry); };
+  }, [working, workerFailed, load]);
+
+  const action: Action = async input => {
+    if (actionLock.current) return false;
+    actionLock.current = true;
+    setBusy(true); setError(''); ++sequence.current;
+    try {
+      await request('/api/member', input);
+      if (input.action === 'logout') { ++sequence.current; setSnapshot(null); setSettings(false); }
+      else { if (input.action === 'link') setSettings(false); await load(); }
+      confirm(false); setWorkerFailed(false);
+      return true;
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401 && input.action !== 'login' && input.action !== 'link') await load();
+      setError(message(e)); return false;
+    } finally { setBusy(false); actionLock.current = false; }
+  };
+  const warning = error && <div role="alert" className="warning">{error}</div>;
+  return <><a href="#main" className="skip">Langsung ke konten</a><header className="top"><div className="wrap top-inner"><Brand/>
+    {snapshot && <nav aria-label="Menu utama">
+      <button aria-current={!settings ? 'page' : undefined} onClick={() => { setSettings(false); confirm(false); }}><CalendarDays/>Agenda</button>
+      <button aria-current={settings ? 'page' : undefined} onClick={() => setSettings(true)}><Settings2/>Akun</button></nav>}
+    {!snapshot && <span className="header-note"><BookMarked size={16}/> LMS Polinema</span>}</div></header>
+    <main id="main" className="wrap">
+      {!loaded ? <p role="status" className="loading">Memeriksa sesi…</p> : !snapshot ?
+        <section className="login"><Cover/><div className="login-form"><LockKeyhole className="title-icon"/><h1>Masuk ke agenda</h1><p>Gunakan akun SIAKAD Polinema milikmu.</p>
+          {warning}<Credentials busy={busy} action={action}/></div></section> :
+        settings ? <section className="settings"><button className="back" onClick={() => setSettings(false)}><ChevronLeft/>Agenda</button>
+          <h1>Pengaturan akun</h1>{warning}<section><Layers2 className="title-icon"/><h2>Koneksi SIAKAD</h2>
+          {snapshot.account.connection === 'connected' ? <><p>Kredensial tersimpan secara terenkripsi untuk memperbarui tugas.</p>
+            {confirmDisconnect ? <div className="confirm"><strong>Putuskan koneksi SIAKAD?</strong><p>Kredensial tersimpan akan dihapus dan pembaruan dihentikan. Riwayat tugas tetap bisa dibaca.</p><button className="danger" disabled={busy} onClick={() => action({ action: 'disconnect' })}>Ya, putuskan koneksi</button> <button onClick={() => confirm(false)}>Batal</button></div> :
+              <button onClick={() => confirm(true)}>Putuskan koneksi</button>}</> :
+            <><p>{snapshot.account.connection === 'reconnect' ? 'SIAKAD meminta verifikasi ulang. Masukkan akun yang sama untuk melanjutkan.' : 'Hubungkan akun untuk mulai memperbarui tugas.'}</p>
+              <Credentials link busy={busy} action={action}/></>}</section>
+          <section><h2>Sesi perangkat</h2><p>Keluar mengakhiri sesi Biruscraper di perangkat ini.</p><button disabled={busy} onClick={() => action({ action: 'logout' })}>Keluar</button></section></section> :
+        <>{warning}<Agenda data={snapshot} openSettings={() => setSettings(true)} refresh={() => action({ action: 'refresh' })} disabled={busy || (working && !workerFailed)} retry={workerFailed}/></>}
+    </main></>;
+}

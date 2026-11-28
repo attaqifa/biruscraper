@@ -1,0 +1,60 @@
+import { expect, test } from '@playwright/test';
+import type { Snapshot, Task } from '../../web/app/model.ts';
+
+test('masuk, periksa tugas, perbarui, putuskan koneksi dan keluar', async ({ page }, info) => {
+  const now = new Date('2026-11-28T02:00:00Z');
+  await page.clock.setFixedTime(now);
+  const at = now.toISOString();
+  const courses: Snapshot['courses'] = [
+    ['alg', 'Algoritma dan Pemrograman'], ['bas', 'Basis Data'], ['web', 'Pemrograman Web'], ['mat', 'Matematika Diskrit'],
+  ].map(([course_key, name]) => ({ course_key, name, state: 'complete', checked_at: at, last_complete_at: at }));
+  const tasks: Task[] = [
+    ['1', 'alg', 'Praktikum struktur data', 'not_submitted', '2026-11-28T15:00:00Z'],
+    ['2', 'bas', 'Normalisasi basis data', 'draft', '2026-11-29T10:00:00Z'],
+    ['3', 'web', 'Laporan praktikum antarmuka', 'not_submitted', '2026-12-01T05:00:00Z'],
+    ['4', 'mat', 'Latihan himpunan', 'not_submitted', '2026-11-26T04:00:00Z'],
+    ['5', 'alg', 'Analisis algoritma', 'submitted', '2026-11-28T13:00:00Z'],
+  ].map(([id, course_key, title, status, due_at]) => ({ id, course_key, title, submission: status as Task['submission'],
+    due_text: due_at, due_at, checked_at: at, grading_text: 'Not graded' }));
+  const data: Snapshot = { courses, assignments: tasks, account: { connection: 'connected', sync: 'complete', last_complete_at: at, last_attempt_at: at } };
+  let signedIn = false;
+  let refreshes = 0;
+  await page.route('**/api/member', async route => {
+    const req = route.request();
+    if (req.method() === 'GET') return route.fulfill({ status: signedIn ? 200 : 401, json: signedIn ? data : {} });
+    const input = req.postDataJSON();
+    if (input.action === 'login') { expect(input.autoSync).toBe(true); signedIn = true; }
+    if (input.action === 'refresh') data.account.sync = 'queued';
+    if (input.action === 'disconnect') data.account.connection = 'disconnected';
+    if (input.action === 'logout') signedIn = false;
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.route('**/api/member-sync', async route => {
+    refreshes++; data.account.sync = 'partial'; data.courses[1].state = 'partial';
+    await route.fulfill({ json: { status: 'partial' } });
+  });
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Masuk dengan SIAKAD' })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('login.png'), fullPage: true });
+  await page.getByRole('textbox', { name: 'NIM' }).fill('123456');
+  await page.locator('input[name=password]').fill('contoh');
+  await expect(page.getByRole('checkbox')).not.toBeChecked();
+  await page.getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Masuk dengan SIAKAD' }).click();
+  await expect(page.getByRole('heading', { name: 'Hari ini' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Praktikum struktur data' })).toHaveAttribute('href', 'https://lmsslc.polinema.ac.id/mod/assign/view.php?id=1');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await page.screenshot({ path: info.outputPath('agenda.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Semua tugas' }).click();
+  await page.getByLabel('Cari judul tugas').fill('Analisis');
+  await expect(page.getByText('Sudah dikumpulkan', { exact: true }).last()).toBeVisible();
+  await page.getByRole('button', { name: 'Perbarui sekarang' }).click();
+  await expect(page.getByRole('status')).toContainText('Sebagian data tertunda');
+  expect(refreshes).toBe(1);
+  await page.getByRole('button', { name: 'Akun', exact: true }).click();
+  await page.getByRole('button', { name: 'Putuskan koneksi', exact: true }).click();
+  await page.getByRole('button', { name: 'Ya, putuskan koneksi' }).click();
+  await expect(page.getByRole('button', { name: 'Hubungkan akun' })).toBeVisible();
+  await page.getByRole('button', { name: 'Keluar' }).click();
+  await expect(page.getByRole('heading', { name: 'Masuk ke agenda' })).toBeVisible();
+});

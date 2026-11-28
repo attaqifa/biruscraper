@@ -1,4 +1,9 @@
 node_modules/
+.next/
+web/next-env.d.ts
+web/out/
+*.tsbuildinfo
+test-results/
 .vercel/
 .env*
 !.env.example

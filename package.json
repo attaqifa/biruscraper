@@ -7,17 +7,28 @@
     "node": "24.x"
   },
   "scripts": {
+    "dev": "node --env-file-if-exists=.env.local web/dev.ts",
+    "build": "next build web --webpack",
+    "test:ui": "playwright test",
     "m1": "node --env-file-if-exists=.env.m1.local scripts/m1.ts",
     "m2": "node --env-file-if-exists=.env.m1.local scripts/m2.ts",
     "test": "node --test tests/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc --project web --noEmit"
   },
   "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.0",
     "cheerio": "^1.2.0",
+    "lucide-react": "^1.83.0",
+    "next": "^16.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "tough-cookie": "^6.1.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@types/node": "^24.19.4",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "typescript": "^7.0.2"
   }
 }

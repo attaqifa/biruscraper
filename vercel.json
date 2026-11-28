@@ -1,11 +1,13 @@
 {
   "framework": null,
-  "outputDirectory": "public",
+  "buildCommand": "npm run build",
+  "outputDirectory": "web/out",
   "functions": {
     "api/m1.ts": { "maxDuration": 120 },
     "api/m1-browser.ts": { "maxDuration": 120 },
     "api/m2-browser.ts": { "maxDuration": 120 },
     "api/member.ts": { "maxDuration": 60 },
+    "api/member-sync.ts": { "maxDuration": 120 },
     "api/campus-login-preview.ts": { "maxDuration": 120 },
     "api/sync-worker.ts": { "maxDuration": 120 }
   }
