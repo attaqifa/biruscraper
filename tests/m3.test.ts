@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { memberApi } from '../api/member.ts';
 import { workerApi } from '../api/sync-worker.ts';
+import hostedProbe from '../api/m3-browser.ts';
 import { MOODLE, SIAKAD, SPADA } from '../src/campus.ts';
 import { credentialVault } from '../src/m3/credentials.ts';
 
@@ -66,6 +67,27 @@ test('brankas mengacak ciphertext, mengikatnya pada pemilik, dan memisahkan sidi
 test('endpoint M3 baru tersedia setelah diaktifkan pada lingkungan server', async () => {
   assert.equal((await memberApi({})(request())).status, 404);
   assert.equal((await workerApi({})(request({}))).status, 404);
+});
+
+test('uji browser M3 memerlukan Preview yang diaktifkan dan Origin yang sama', async t => {
+  const flags = ['VERCEL_ENV', 'BIRUS_M3_ENABLED', 'M3_BROWSER_PROBE'] as const;
+  const previous = flags.map(key => process.env[key]);
+  t.after(() => flags.forEach((key, index) => {
+    if (previous[index] === undefined) delete process.env[key];
+    else process.env[key] = previous[index];
+  }));
+  process.env.VERCEL_ENV = 'production';
+  process.env.BIRUS_M3_ENABLED = '1';
+  process.env.M3_BROWSER_PROBE = '1';
+  const url = 'https://birus.example.test/api/m3-browser';
+  assert.equal((await hostedProbe.fetch(new Request(url))).status, 404);
+  process.env.VERCEL_ENV = 'preview';
+  const form = await hostedProbe.fetch(new Request(url));
+  assert.equal(form.status, 200);
+  assert.equal(form.headers.get('Cache-Control'), 'private, no-store');
+  for (const origin of ['null', 'https://other.test']) {
+    assert.equal((await hostedProbe.fetch(new Request(url, { method: 'POST', headers: { Origin: origin } }))).status, 403);
+  }
 });
 
 test('API anggota memakai pemilik dari Supabase Auth dan menyegel kredensial setelah verifikasi SIAKAD', async () => {

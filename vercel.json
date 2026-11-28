@@ -6,6 +6,7 @@
     "api/m1-browser.ts": { "maxDuration": 120 },
     "api/m2-browser.ts": { "maxDuration": 120 },
     "api/member.ts": { "maxDuration": 60 },
-    "api/sync-worker.ts": { "maxDuration": 120 }
+    "api/sync-worker.ts": { "maxDuration": 120 },
+    "api/m3-browser.ts": { "maxDuration": 60 }
   }
 }
