@@ -74,8 +74,14 @@ export default function Page() {
   useEffect(() => {
     void load();
     const restore = (event: PageTransitionEvent) => { if (event.persisted) { setSnapshot(null); setLoaded(false); void load(); } };
+    const recheck = () => { if (document.visibilityState === 'visible') void load(); };
     window.addEventListener('pageshow', restore);
-    return () => { sequence.current++; window.removeEventListener('pageshow', restore); };
+    document.addEventListener('visibilitychange', recheck);
+    return () => {
+      sequence.current++;
+      window.removeEventListener('pageshow', restore);
+      document.removeEventListener('visibilitychange', recheck);
+    };
   }, [load]);
   const working = snapshot?.account.sync === 'queued' || snapshot?.account.sync === 'running';
   useEffect(() => {

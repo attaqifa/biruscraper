@@ -123,7 +123,7 @@ Skema pada proyek uji diterapkan melalui SQL Editor Supabase. Riwayat migrasi CL
 | M4 · Uji dasbor di HP dan laptop | Formulir Masuk dengan SIAKAD, daftar tugas, filter, progres, dan pengaturan sinkronisasi | Dari kedua perangkat, pemilik bisa masuk dengan NIM dan kata sandi, mengaktifkan sinkronisasi, menemukan tenggat terdekat, membedakan draf dan tugas terkirim, serta membuka tugas asli. Periksa tampilan sebelum ada data, saat satu kelas tertunda, dan saat pemilik perlu menghubungkan akun kembali. |
 | M5 · Uji pemakaian harian dengan teman | Uji coba terbatas dengan akun SIAKAD masing-masing | Setelah M3 lulus, satu teman masuk dengan akun miliknya dan mengaktifkan sinkronisasi. Tutup browser dan periksa hasil dua siklus terjadwal dari HP. Cocokkan tiap dasbor dengan LMS masing-masing. Uji pemulihan saat sesi nyata kedaluwarsa. Pastikan ketika satu anggota memutus koneksi, anggota lain tetap menerima pembaruan dan tidak ada kredensial kampus di log, tabel tugas, atau respons web. |
 
-Versi pertama siap digunakan ketika pemilik bisa membuka satu tautan dari HP, menemukan tugas yang perlu diperiksa, dan mengetahui kapan setiap informasi berhasil dibaca. Pengingat tenggat dan pengumuman kampus dapat ditambahkan sesudah ketepatan data dan pembaruan dari hosting terbukti.
+Versi pertama siap digunakan ketika pemilik bisa membuka tautan yang sama dari HP maupun laptop, menemukan tugas yang perlu diperiksa, dan mengetahui kapan setiap informasi berhasil dibaca. Pengingat tenggat dan pengumuman kampus dapat ditambahkan sesudah ketepatan data dan pembaruan dari hosting terbukti.
 
 ### Mengulangi M4
 

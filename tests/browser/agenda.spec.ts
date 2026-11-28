@@ -1,6 +1,24 @@
 import { expect, test } from '@playwright/test';
 import type { Snapshot, Task } from '../../web/app/model.ts';
 
+test('riwayat kosong dan koneksi kedaluwarsa memberi tindakan yang sesuai', async ({ page }) => {
+  const data: Snapshot = { account: { connection: 'disconnected', sync: 'idle', last_attempt_at: null, last_complete_at: null }, courses: [], assignments: [] };
+  let signedIn = true;
+  await page.route('**/api/member', route => route.fulfill({ status: signedIn ? 200 : 401, json: signedIn ? data : {} }));
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Menunggu data tugas' })).toBeVisible();
+  await page.getByRole('button', { name: 'Aktifkan sinkronisasi' }).click();
+  await expect(page.getByRole('checkbox')).not.toBeChecked();
+  data.account.connection = 'reconnect';
+  data.account.sync = 'failed';
+  await page.reload();
+  await page.getByRole('button', { name: 'Hubungkan kembali' }).click();
+  await expect(page.getByText('SIAKAD meminta verifikasi ulang.', { exact: false })).toBeVisible();
+  signedIn = false;
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.getByRole('heading', { name: 'Masuk ke agenda' })).toBeVisible();
+});
+
 test('masuk, periksa tugas, perbarui, putuskan koneksi dan keluar', async ({ page }, info) => {
   const now = new Date('2026-11-28T02:00:00Z');
   await page.clock.setFixedTime(now);
