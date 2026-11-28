@@ -102,7 +102,9 @@ test('formulir Preview membawa sesi saat dimuat ulang dan selalu menguji login t
   assert.deepEqual(calls, []);
   const open = await probe(new Request(url));
   assert.match(await open.text(), /Jalankan uji/);
-  const login = await probe(post({ ...credentials, autoSync: 'true' }));
+  assert.equal((await probe(post({ ...credentials, autoSync: 'true' }))).status, 400);
+  assert.deepEqual(calls, ['GET']);
+  const login = await probe(post(credentials));
   assert.equal(login.status, 303);
   assert.equal(login.headers.get('Location'), path);
   assert.match(login.headers.get('Set-Cookie') ?? '', /HttpOnly/);
@@ -252,4 +254,58 @@ test('pekerja menyimpan hasil pertama saat jaringan putus dan melewati kelas dar
   assert.deepEqual(await (await resumed.run()).json(), { status: 'complete' });
   assert.deepEqual(resumed.info.courses, ['11']);
   assert.equal(resumed.info.details, 0);
+});
+
+test('Preview menjalankan pekerjaan milik sesi sendiri dan login ulang sekali saat sesi Moodle dibuat habis', async () => {
+  const path = '/api/campus-login-preview';
+  const url = dashboard + path;
+  const cookie = '__Host-birus_session=' + 'y'.repeat(43);
+  const hash = sessionHash(new Request(url, { headers: { Cookie: cookie } }));
+  const logins: unknown[] = [];
+  let connected = false;
+  const memberFetch = async (incoming: Request) => {
+    if (incoming.method === 'GET') return Response.json({ account: { connection: connected ? 'connected' : 'disconnected', sync: 'complete' },
+      courses: [{ state: 'complete' }], assignments: [{ submission: 'submitted', due_text: null, title: 'rahasia-judul' }] });
+    const input = await incoming.json();
+    if (input.action === 'login') {
+      logins.push(input.autoSync);
+      connected = input.autoSync;
+      return Response.json({ status: 'queued' }, { headers: { 'Set-Cookie': cookie + '; Secure; HttpOnly' } });
+    }
+    if (input.action === 'refresh') return connected ? Response.json({ jobId: 'job' }, { status: 202 }) : Response.json({}, { status: 409 });
+    throw new Error('Unexpected member action ' + input.action);
+  };
+  const rpcs: string[] = [];
+  const finished: string[] = [];
+  const database: typeof fetch = async (input, init) => {
+    const name = new URL(String(input)).pathname.split('/').at(-1)!;
+    const args = JSON.parse(String(init?.body));
+    rpcs.push(name);
+    if (name === 'birus_session_claim') {
+      assert.equal(args.p_session_hash, hash);
+      return Response.json({ user_id: owner, token: other, sealed: vault.seal(owner, credentials), completed_courses: [] });
+    }
+    if (name === 'birus_finish') finished.push(args.p_state);
+    return Response.json(true);
+  };
+  const campus = serveCampus();
+  const probe = campusLoginPreview({ ...env, VERCEL_ENV: 'preview' }, memberFetch, database, campus.fetchCampus);
+  const post = (payload: Record<string, string>) => new Request(url, {
+    method: 'POST', headers: { Origin: dashboard, Cookie: cookie }, body: new URLSearchParams(payload),
+  });
+  assert.equal((await probe(post({ action: 'sync' }))).headers.get('Location'), path + '?outcome=not_connected');
+  assert.equal(rpcs.length, 0);
+  assert.equal((await probe(post({ ...credentials, autoSync: 'on' }))).status, 303);
+  assert.deepEqual(logins, [true]);
+  const synced = await probe(post({ action: 'sync_expired' }));
+  assert.equal(synced.headers.get('Location'), path + '?outcome=complete&logins=2&expired=1');
+  assert.equal(campus.info.logins, 2);
+  assert.equal(campus.info.details, 1);
+  assert.deepEqual(finished, ['complete']);
+  assert.ok(!rpcs.includes('birus_claim'));
+  const html = await (await probe(new Request(url + '?outcome=complete&logins=2&expired=1', { headers: { Cookie: cookie } }))).text();
+  assert.match(html, /Sinkronisasi selesai/);
+  assert.match(html, /Login SIAKAD selama pekerjaan: 2/);
+  assert.match(html, /Sesi Moodle dibuat habis/);
+  assert.doesNotMatch(html, /rahasia-judul|synthetic-password/);
 });
