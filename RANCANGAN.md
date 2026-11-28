@@ -98,7 +98,11 @@ Kredensial disegel dengan AES-256-GCM dan diikat ke UUID pemilik. Satu anggota t
 
 Antrean menggabungkan permintaan ulang per anggota, mengizinkan dua pekerja kampus sekaligus, dan menyimpan progres setelah setiap kelas. Setelah putus jaringan atau pekerja berhenti, percobaan berikutnya melanjutkan kelas yang belum selesai. Pekerja mencoba satu login baru ketika Moodle menampilkan halaman login di tengah pekerjaan. Jika SIAKAD menolak login baru, pemilik perlu menghubungkan akun lagi. Setelah putaran lengkap, pekerjaan berikutnya tersedia setelah 30 menit. Pemanggilan terjadwal dari Vercel mengikuti uji hosting pada milestone berikutnya.
 
-**M3 lulus uji lokal pada 28 November 2026.** PostgreSQL menegakkan isolasi dua akun pada ID tugas yang sama. Dua permintaan bersamaan mengembalikan ID pekerjaan yang sama dan pekerja kedua tidak mengambil pekerjaan aktif. Uji juga memulihkan progres setelah masa sewa berakhir, menolak penyimpanan dari pekerja lama, dan mempertahankan kebijakan isolasi setelah cadangan sintetis dipulihkan. API diuji dengan respons Supabase dan LMS sintetis. Pengiriman undangan dan integrasi Supabase terkelola menunggu proyek uji.
+**M3 lulus uji lokal pada 28 November 2026.** PostgreSQL menegakkan isolasi dua akun pada ID tugas yang sama. Dua permintaan bersamaan mengembalikan ID pekerjaan yang sama dan pekerja kedua tidak mengambil pekerjaan aktif. Uji juga memulihkan progres setelah masa sewa berakhir, menolak penyimpanan dari pekerja lama, dan mempertahankan kebijakan isolasi setelah cadangan sintetis dipulihkan. Uji lokal API menggunakan respons Supabase dan LMS sintetis.
+
+**API anggota M3 lulus uji Vercel Preview pada 28 November 2026.** Proyek Supabase uji `biruscraper-m3-test` memiliki RLS aktif pada tiga tabel anggota dan dua tabel privat. Pendaftaran mandiri dan login anonim dinonaktifkan, dengan konfirmasi email tetap aktif. Dua akun sintetis yang dikonfirmasi lewat admin masuk melalui Supabase Auth dan melihat satu ID tugas dengan status berbeda. Dua permintaan pembaruan dari akun A menghasilkan satu ID pekerjaan. Setelah A memutus koneksi, data lama A tetap terbaca, permintaan pembaruan A ditolak, dan B tetap tersambung dengan statusnya sendiri. Uji berjalan lewat `/api/m3-browser` di Preview cabang `feat/m3-isolasi-akun`. Pengiriman undangan email dan sinkronisasi kampus terjadwal belum diuji.
+
+Skema pada proyek uji diterapkan melalui SQL Editor Supabase. Riwayat migrasi CLI belum tercatat di proyek uji tersebut.
 
 | Milestone | Hasil | Kriteria lulus |
 |---|---|---|
