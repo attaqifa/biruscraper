@@ -139,6 +139,7 @@ export async function scanSemester(config: { nim: string; password: string }, tr
   let session = new CampusSession(transport, signal);
   let stage = 'login SIAKAD';
   let recovered = false;
+  let currentCourse: string | null = null;
   const read = async (url: string) => {
     const page = await session.read(url);
     if (!progress) return page;
@@ -148,6 +149,8 @@ export async function scanSemester(config: { nim: string; password: string }, tr
       recovered = true;
       session = new CampusSession(transport, signal);
       await openSpada(session, config.nim, config.password);
+      // A new Moodle session redirects activity pages to enrolment until the course link has been opened again.
+      if (currentCourse && currentCourse !== url) checkMoodleLogin(await session.read(currentCourse));
       const retried = await session.read(url);
       checkMoodleLogin(retried);
       return retried;
@@ -165,6 +168,7 @@ export async function scanSemester(config: { nim: string; password: string }, tr
       if (progress) signal.throwIfAborted();
       const directId = course.state === 'linked' && course.url.origin === MOODLE ? course.url.searchParams.get('id') : null;
       if (directId && progress?.completedCourses.has(`moodle:${directId}`)) continue;
+      currentCourse = course.state === 'linked' ? course.url.href : null;
       const result = await scanCourse(read, course, signal);
       const id = 'courseId' in result ? result.courseId : directId;
       const key = id ? `moodle:${id}` : `spada:${course.name}`;

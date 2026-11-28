@@ -22,11 +22,12 @@ const request = (data?: object, token?: string, cookie?: string, origin = dashbo
 });
 
 function serveCampus(options: { expiry?: boolean; rejectRefresh?: boolean; networkLoss?: boolean; secondCourse?: boolean } = {}) {
-  const info = { logins: 0, details: 0, courses: [] as string[] };
+  const info = { logins: 0, details: 0, courses: [] as string[], opened: false };
   const fetchCampus: typeof fetch = async (input, init) => {
     const url = new URL(String(input));
     if (url.href === SIAKAD + '/') {
       info.logins++;
+      info.opened = false;
       assert.equal(new Headers(init?.headers).get('Cookie'), null);
       return new Response('<form id="form_login" action="/login" method="post"><input name="username"><input name="password"></form>');
     }
@@ -43,6 +44,7 @@ function serveCampus(options: { expiry?: boolean; rejectRefresh?: boolean; netwo
     if (url.origin === MOODLE && url.pathname === '/course/view.php') {
       const id = url.searchParams.get('id')!;
       info.courses.push(id);
+      info.opened = true;
       if (id === '11' && options.networkLoss) throw new TypeError('Sensitive upstream info');
       const content = id === '10' ? '<a href="/mod/assign/view.php?id=42">Tugas contoh</a>' : '';
       return new Response(`<body id="page-course-view-topics" class="course-${id}"><main id="region-main"><div class="course-content"><div class="section" id="section-0">${content}</div></div></main></body>`);
@@ -50,6 +52,8 @@ function serveCampus(options: { expiry?: boolean; rejectRefresh?: boolean; netwo
     if (url.origin === MOODLE && url.pathname === '/mod/assign/view.php') {
       info.details++;
       if (options.expiry && info.logins === 1) return new Response('<body id="page-login-index"><form id="login"><input name="username"></form></body>');
+      // A fresh Moodle session is sent through enrolment to the course page until that course has been opened.
+      if (!info.opened) return new Response(null, { status: 303, headers: { Location: `${MOODLE}/course/view.php?id=10` } });
       return new Response('<body class="course-10"><main id="region-main"><h2>Tugas contoh</h2><div class="submissionsummarytable"><table><tr><th>Submission status</th><td>Submitted for grading</td></tr></table></div></main></body>');
     }
     return new Response(null, { status: 404 });
