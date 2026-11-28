@@ -6,6 +6,7 @@ export const SPADA = 'https://slc.polinema.ac.id';
 export const MOODLE = 'https://lmsslc.polinema.ac.id';
 const origins = new Set([SIAKAD, SPADA, MOODLE]);
 export class CampusError extends Error {}
+export class CampusAuthRequired extends CampusError {}
 
 export function campusUrl(value: string, base: string) {
   const url = new URL(value, base);
@@ -82,7 +83,7 @@ export async function signIn(session: CampusSession, nim: string, password: stri
     throw new CampusError('Formulir login resmi tidak dikenali.');
   }
   if (form.find('[name*=captcha i], [name=otp], iframe[src*=captcha i]').length) {
-    throw new CampusError('Kampus meminta verifikasi interaktif.');
+    throw new CampusAuthRequired('Kampus meminta verifikasi interaktif.');
   }
   const fields = new URLSearchParams();
   form.find('input[type=hidden][name]').each((_, el) => {
@@ -93,7 +94,8 @@ export async function signIn(session: CampusSession, nim: string, password: stri
   const reply = await session.read(SIAKAD + '/login', fields);
   let result;
   try { result = JSON.parse(reply.body); } catch { throw new CampusError('Balasan login kampus tidak dikenali.'); }
-  if (result?.output !== 'ok') throw new CampusError('Login belum disetujui SIAKAD. Periksa akun atau verifikasi tambahan.');
+  if (typeof result?.output !== 'string') throw new CampusError('Balasan login kampus tidak dikenali.');
+  if (result.output !== 'ok') throw new CampusAuthRequired('Login belum disetujui SIAKAD. Periksa akun atau verifikasi tambahan.');
   const home = await session.read(SIAKAD + '/beranda');
   if (home.url.origin !== SIAKAD || load(home.body)('#form_login').length) {
     throw new CampusError('SIAKAD mengembalikan halaman login setelah autentikasi.');
@@ -115,14 +117,19 @@ export function uniqueLink(page: Page, selector: string, accept: (label: string,
   return campusUrl([...found][0], page.url.href);
 }
 
-export async function openSpada(session: CampusSession, nim: string, password: string, setStage?: (stage: string) => void) {
+export async function verifyCampusIdentity(session: CampusSession, nim: string, password: string, setStage?: (stage: string) => void) {
   setStage?.('login SIAKAD');
   const home = await signIn(session, nim, password);
   setStage?.('identitas SIAKAD');
   const $ = load(home.body);
   const identity = compact($('.username-hide-on-mobile').first().text());
-  if (!identity.split(/[^\p{L}\p{N}]+/u).includes(nim)) throw new CampusError('Identitas pada menu akun tidak cocok.');
+  if (!identity) throw new CampusError('Identitas pada menu akun tidak ditemukan.');
+  if (!identity.split(/[^\p{L}\p{N}]+/u).includes(nim)) throw new CampusAuthRequired('Identitas pada menu akun tidak cocok.');
+  return home;
+}
 
+export async function openSpada(session: CampusSession, nim: string, password: string, setStage?: (stage: string) => void) {
+  const home = await verifyCampusIdentity(session, nim, password, setStage);
   setStage?.('menu LMS');
   const menu = uniqueLink(home, 'a.ajaxify[href]', (label, url) => label === 'LMS' && url.origin === SIAKAD);
   // SIAKAD's sidebar adds this suffix when loading the LMS menu.

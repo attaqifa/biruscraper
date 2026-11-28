@@ -1,0 +1,8 @@
+export function reply(status: number, value: object | null = null) {
+  const headers = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' };
+  return value === null ? new Response(null, { status, headers }) : Response.json(value, { status, headers });
+}
+
+export function bearer(request: Request) {
+  return /^Bearer (\S+)$/.exec(request.headers.get('Authorization') ?? '')?.[1];
+}
