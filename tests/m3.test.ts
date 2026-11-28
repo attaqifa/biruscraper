@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { memberApi } from '../api/member.ts';
 import { workerApi } from '../api/sync-worker.ts';
+import { campusLoginPreview } from '../api/campus-login-preview.ts';
 import { MOODLE, SIAKAD, SPADA } from '../src/campus.ts';
 import { credentialVault } from '../src/m3/credentials.ts';
 import { sessionHash } from '../src/m3/session.ts';
@@ -69,6 +70,50 @@ test('brankas mengacak ciphertext, mengikatnya pada pemilik, dan memisahkan sidi
 test('endpoint M3 baru tersedia setelah diaktifkan pada lingkungan server', async () => {
   assert.equal((await memberApi({})(request())).status, 404);
   assert.equal((await workerApi({})(request({}))).status, 404);
+});
+
+test('formulir Preview membawa sesi saat dimuat ulang dan selalu menguji login tanpa menyimpan kata sandi', async () => {
+  const path = '/api/campus-login-preview';
+  const url = dashboard + path;
+  const token = '__Host-birus_session=' + 'x'.repeat(43);
+  const calls: string[] = [];
+  let active = false;
+  const memberFetch = async (incoming: Request) => {
+    calls.push(incoming.method);
+    assert.equal(new URL(incoming.url).pathname, '/api/member');
+    const authenticated = incoming.headers.get('Cookie') === token && active;
+    if (incoming.method === 'GET') return authenticated ? Response.json({ private: 'not in HTML' }) : new Response(null, { status: 401 });
+    const input = await incoming.json();
+    if (input.action === 'logout') {
+      assert.equal(authenticated, true);
+      active = false;
+      return new Response(null, { status: 204, headers: { 'Set-Cookie': '__Host-birus_session=; Max-Age=0' } });
+    }
+    assert.deepEqual(input, { action: 'login', ...credentials, autoSync: false });
+    active = true;
+    return Response.json({ status: 'signed_in' }, { headers: { 'Set-Cookie': token + '; Secure; HttpOnly' } });
+  };
+  assert.equal((await campusLoginPreview({ ...env, VERCEL_ENV: 'production' }, memberFetch)(new Request(url))).status, 404);
+  const probe = campusLoginPreview({ ...env, VERCEL_ENV: 'preview' }, memberFetch);
+  const post = (payload: Record<string, string>, cookie = '', origin = dashboard) => new Request(url, {
+    method: 'POST', headers: { Origin: origin, Cookie: cookie }, body: new URLSearchParams(payload),
+  });
+  assert.equal((await probe(post(credentials, '', 'https://other.test'))).status, 403);
+  assert.deepEqual(calls, []);
+  const open = await probe(new Request(url));
+  assert.match(await open.text(), /Jalankan uji/);
+  const login = await probe(post({ ...credentials, autoSync: 'true' }));
+  assert.equal(login.status, 303);
+  assert.equal(login.headers.get('Location'), path);
+  assert.match(login.headers.get('Set-Cookie') ?? '', /HttpOnly/);
+  const refresh = await probe(new Request(url, { headers: { Cookie: token } }));
+  const html = await refresh.text();
+  assert.match(html, /Sesi Biruscraper aktif/);
+  assert.doesNotMatch(html, /private|synthetic-password/);
+  const logout = await probe(post({ action: 'logout' }, token));
+  assert.equal(logout.status, 303);
+  assert.match(logout.headers.get('Set-Cookie') ?? '', /Max-Age=0/);
+  assert.match(await (await probe(new Request(url, { headers: { Cookie: token } }))).text(), /Jalankan uji/);
 });
 
 test('NIM dan kata sandi membuka sesi web; izin penyimpanan dan identitas diuji terpisah', async () => {
