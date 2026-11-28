@@ -1,5 +1,6 @@
-export function reply(status: number, value: object | null = null) {
-  const headers = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' };
+export function reply(status: number, value: object | null = null, sessionCookie?: string) {
+  const headers = new Headers({ 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
+  if (sessionCookie) headers.set('Set-Cookie', sessionCookie);
   return value === null ? new Response(null, { status, headers }) : Response.json(value, { status, headers });
 }
 

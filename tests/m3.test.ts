@@ -2,20 +2,22 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { memberApi } from '../api/member.ts';
 import { workerApi } from '../api/sync-worker.ts';
-import hostedProbe from '../api/m3-browser.ts';
 import { MOODLE, SIAKAD, SPADA } from '../src/campus.ts';
 import { credentialVault } from '../src/m3/credentials.ts';
+import { sessionHash } from '../src/m3/session.ts';
 
 const owner = '00000000-0000-4000-a000-000000000001';
 const other = '00000000-0000-4000-a000-000000000002';
-const env = { BIRUS_M3_ENABLED: '1', SUPABASE_URL: 'https://project.example.test', SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
+const env = { BIRUS_M3_ENABLED: '1', BIRUS_CAMPUS_LOGIN_ENABLED: '1', SUPABASE_URL: 'https://project.example.test',
   SUPABASE_SECRET_KEY: 'sb_secret_test', BIRUS_CREDENTIAL_KEY: Buffer.alloc(32, 7).toString('base64url'),
   BIRUS_WORKER_SECRET: 'synthetic-worker-secret-do-not-use' };
 const vault = credentialVault(env.BIRUS_CREDENTIAL_KEY);
 const credentials = { nim: '900123', password: 'synthetic-password' };
-const request = (data?: object, token = 'member-session') => new Request('https://birus.example.test/api/member', {
+const dashboard = 'https://birus.example.test';
+const request = (data?: object, token?: string, cookie?: string, origin = dashboard) => new Request(dashboard + '/api/member', {
   method: data ? 'POST' : 'GET', body: data ? JSON.stringify(data) : undefined,
-  headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+  headers: { Origin: origin, 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(cookie ? { Cookie: cookie } : {}) },
 });
 
 function serveCampus(options: { expiry?: boolean; rejectRefresh?: boolean; networkLoss?: boolean; secondCourse?: boolean } = {}) {
@@ -69,67 +71,92 @@ test('endpoint M3 baru tersedia setelah diaktifkan pada lingkungan server', asyn
   assert.equal((await workerApi({})(request({}))).status, 404);
 });
 
-test('uji browser M3 memerlukan Preview yang diaktifkan dan Origin yang sama', async t => {
-  const flags = ['VERCEL_ENV', 'BIRUS_M3_ENABLED', 'M3_BROWSER_PROBE'] as const;
-  const previous = flags.map(key => process.env[key]);
-  t.after(() => flags.forEach((key, index) => {
-    if (previous[index] === undefined) delete process.env[key];
-    else process.env[key] = previous[index];
-  }));
-  process.env.VERCEL_ENV = 'production';
-  process.env.BIRUS_M3_ENABLED = '1';
-  process.env.M3_BROWSER_PROBE = '1';
-  const url = 'https://birus.example.test/api/m3-browser';
-  assert.equal((await hostedProbe.fetch(new Request(url))).status, 404);
-  process.env.VERCEL_ENV = 'preview';
-  const form = await hostedProbe.fetch(new Request(url));
-  assert.equal(form.status, 200);
-  assert.equal(form.headers.get('Cache-Control'), 'private, no-store');
-  for (const origin of ['null', 'https://other.test']) {
-    assert.equal((await hostedProbe.fetch(new Request(url, { method: 'POST', headers: { Origin: origin } }))).status, 403);
-  }
-});
-
-test('API anggota memakai pemilik dari Supabase Auth dan menyegel kredensial setelah verifikasi SIAKAD', async () => {
-  const writes: { name: string; body: Record<string, string> }[] = [];
+test('NIM dan kata sandi membuka sesi web; izin penyimpanan dan identitas diuji terpisah', async () => {
+  const writes: { name: string; body: Record<string, string | null> }[] = [];
+  const sessions = new Map<string, string>();
   const mockDatabase: typeof fetch = async (input, init) => {
     const url = new URL(String(input));
     const headers = new Headers(init?.headers);
     assert.equal(init?.redirect, 'error');
-    const token = headers.get('Authorization');
-    if (url.pathname === '/auth/v1/user') {
-      if (token === 'Bearer invalid') return new Response(null, { status: 401 });
-      return Response.json({ id: token === 'Bearer invited-but-no-membership' ? other : owner,
-        role: 'authenticated', email_confirmed_at: '2026-11-28' });
-    }
-    if (url.pathname === '/rest/v1/birus_accounts') {
-      assert.equal(headers.get('apikey'), env.SUPABASE_PUBLISHABLE_KEY);
-      return Response.json(token === 'Bearer invited-but-no-membership' ? [] : [{ version: other }]);
-    }
-    if (url.pathname.endsWith('/birus_snapshot')) {
-      assert.equal(token, 'Bearer member-session');
-      return Response.json({ assignments: [{ id: '42' }] });
-    }
     assert.equal(headers.get('apikey'), env.SUPABASE_SECRET_KEY);
-    assert.equal(token, null);
-    writes.push({ name: url.pathname.split('/').at(-1)!, body: JSON.parse(String(init?.body)) });
-    return Response.json(url.pathname.endsWith('/birus_request_sync') ? 'job-synthetic' : true);
+    assert.equal(headers.get('Authorization'), null);
+    const name = url.pathname.split('/').at(-1)!;
+    const body = JSON.parse(String(init?.body));
+    writes.push({ name, body });
+    const member = sessions.get(body.p_session_hash);
+    switch (name) {
+      case 'birus_allow_campus_attempt': return Response.json(true);
+      case 'birus_campus_owner': return Response.json(owner);
+      case 'birus_open_web_session':
+        sessions.set(body.p_session_hash, body.p_user);
+        return Response.json(true);
+      case 'birus_session_snapshot': return Response.json(member ? { assignments: [{ id: '42' }] } : null);
+      case 'birus_session_member': return Response.json(member && body.p_campus_key === vault.fingerprint(credentials.nim)
+        ? { userId: member, version: other } : null);
+      case 'birus_session_link': return Response.json(member === body.p_user && body.p_version === other);
+      case 'birus_session_refresh': return Response.json(member ? { jobId: 'job-synthetic' } : null);
+      case 'birus_session_disconnect': return Response.json(Boolean(member));
+      case 'birus_end_web_session':
+        sessions.delete(body.p_session_hash);
+        return new Response(null, { status: 204 });
+      default: throw new Error(`Unexpected test RPC ${name}`);
+    }
   };
   const { info, fetchCampus } = serveCampus();
   const api = memberApi(env, mockDatabase, fetchCampus);
-  assert.equal((await api(request(undefined, 'invalid'))).status, 401);
-  assert.equal((await api(request(undefined, 'invited-but-no-membership'))).status, 403);
+  assert.equal((await api(request(undefined, 'supabase-session'))).status, 401);
+  assert.equal((await api(request({ action: 'login', ...credentials }, undefined, undefined, 'https://other.test'))).status, 403);
   assert.equal((await api(request({ action: 'disconnect', user_id: other }))).status, 400);
-  assert.deepEqual(await (await api(request())).json(), { assignments: [{ id: '42' }] });
-  assert.equal((await api(request({ action: 'link', ...credentials }))).status, 202);
+  assert.equal(writes.length, 0);
+  const signedIn = await api(request({ action: 'login', ...credentials }));
+  assert.equal(signedIn.status, 200);
+  assert.deepEqual(await signedIn.json(), { status: 'signed_in' });
   assert.equal(info.logins, 1);
-  assert.equal((await api(request({ action: 'refresh' }))).status, 202);
-  assert.equal((await api(request({ action: 'disconnect' }))).status, 204);
-  assert.deepEqual(writes.map(write => write.name), ['birus_link', 'birus_request_sync', 'birus_disconnect']);
-  assert.deepEqual(writes.map(write => write.body.p_user), [owner, owner, owner]);
-  assert.deepEqual(vault.open(owner, writes[0].body.p_sealed), credentials);
-  assert.equal(writes[0].body.p_campus_key, vault.fingerprint(credentials.nim));
+  const header = signedIn.headers.get('Set-Cookie')!;
+  assert.match(header, /^__Host-birus_session=[A-Za-z0-9_-]{43}; Max-Age=604800; Path=\/; HttpOnly; Secure; SameSite=Lax$/);
+  const cookie = header.split(';')[0];
+  assert.deepEqual(writes.map(write => write.name), ['birus_allow_campus_attempt', 'birus_campus_owner', 'birus_open_web_session']);
+  assert.equal(writes[2].body.p_sealed, null);
+  assert.equal(writes[2].body.p_session_hash, sessionHash(request(undefined, undefined, cookie)));
+  assert.doesNotMatch(JSON.stringify(writes), new RegExp(cookie.split('=')[1]));
+  assert.deepEqual(await (await api(request(undefined, undefined, cookie))).json(), { assignments: [{ id: '42' }] });
+  assert.equal((await api(request({ action: 'link', ...credentials, nim: '900456' }, undefined, cookie))).status, 403);
+  assert.equal(info.logins, 1);
+  assert.equal((await api(request({ action: 'link', ...credentials }, undefined, cookie))).status, 202);
+  assert.deepEqual(vault.open(owner, writes.find(write => write.name === 'birus_session_link')!.body.p_sealed!), credentials);
+  const auto = await api(request({ action: 'login', ...credentials, autoSync: true }));
+  assert.equal(auto.status, 200);
+  assert.deepEqual(await auto.json(), { status: 'queued' });
+  assert.deepEqual(vault.open(owner, writes.at(-1)!.body.p_sealed!), credentials);
+  assert.equal((await api(request({ action: 'refresh' }, undefined, cookie))).status, 202);
+  assert.equal((await api(request({ action: 'disconnect' }, undefined, cookie))).status, 204);
+  const loggedOut = await api(request({ action: 'logout' }, undefined, cookie));
+  assert.equal(loggedOut.status, 204);
+  assert.match(loggedOut.headers.get('Set-Cookie') ?? '', /Max-Age=0/);
+  assert.equal((await api(request(undefined, undefined, cookie))).status, 401);
+  assert.equal((await api(request(undefined, undefined, auto.headers.get('Set-Cookie')!.split(';')[0]))).status, 200);
   assert.doesNotMatch(JSON.stringify(writes), /synthetic-password|900123/);
+});
+
+test('login yang ditolak atau dibatasi tidak membuat pemilik dan sesi web', async () => {
+  const calls: string[] = [];
+  let allowed = false;
+  const database: typeof fetch = async input => {
+    calls.push(new URL(String(input)).pathname);
+    return Response.json(allowed);
+  };
+  const upstream = serveCampus({ rejectRefresh: true });
+  const campus: typeof fetch = (url, init) => String(url) === SIAKAD + '/login'
+    ? Promise.resolve(Response.json({ output: 'denied' })) : upstream.fetchCampus(url, init);
+  const api = memberApi(env, database, campus);
+  assert.equal((await api(request({ action: 'login', ...credentials }))).status, 429);
+  assert.equal(upstream.info.logins, 0);
+  allowed = true;
+  const rejected = await api(request({ action: 'login', ...credentials }));
+  assert.equal(rejected.status, 401);
+  assert.equal(rejected.headers.get('Set-Cookie'), null);
+  assert.equal(upstream.info.logins, 1);
+  assert.deepEqual(calls, ['/rest/v1/rpc/birus_allow_campus_attempt', '/rest/v1/rpc/birus_allow_campus_attempt']);
 });
 
 function testWorker(options: Parameters<typeof serveCampus>[0], completed: string[] = []) {
