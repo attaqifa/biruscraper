@@ -3,6 +3,7 @@
   "outputDirectory": "public",
   "functions": {
     "api/m1.ts": { "maxDuration": 120 },
-    "api/m1-browser.ts": { "maxDuration": 120 }
+    "api/m1-browser.ts": { "maxDuration": 120 },
+    "api/m2-browser.ts": { "maxDuration": 120 }
   }
 }

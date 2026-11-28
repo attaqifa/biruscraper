@@ -100,3 +100,53 @@ export async function signIn(session: CampusSession, nim: string, password: stri
   }
   return home;
 }
+
+export function uniqueLink(page: Page, selector: string, accept: (label: string, href: URL) => boolean, parent = false) {
+  const $ = load(page.body);
+  const found = new Set<string>();
+  for (const el of $(selector).toArray()) {
+    const anchor = $(el);
+    const raw = anchor.attr('href');
+    if (!raw) continue;
+    const href = new URL(raw, page.url);
+    if (accept(compact((parent ? anchor.parent() : anchor).text()), href)) found.add(href.href);
+  }
+  if (found.size !== 1) throw new CampusError('Tautan yang sesuai tidak ditemukan secara unik.');
+  return campusUrl([...found][0], page.url.href);
+}
+
+export async function openSpada(session: CampusSession, nim: string, password: string, setStage?: (stage: string) => void) {
+  setStage?.('login SIAKAD');
+  const home = await signIn(session, nim, password);
+  setStage?.('identitas SIAKAD');
+  const $ = load(home.body);
+  const identity = compact($('.username-hide-on-mobile').first().text());
+  if (!identity.split(/[^\p{L}\p{N}]+/u).includes(nim)) throw new CampusError('Identitas pada menu akun tidak cocok.');
+
+  setStage?.('menu LMS');
+  const menu = uniqueLink(home, 'a.ajaxify[href]', (label, url) => label === 'LMS' && url.origin === SIAKAD);
+  // SIAKAD's sidebar adds this suffix when loading the LMS menu.
+  menu.pathname = menu.pathname.replace(/\/$/, '') + '/first_load/yes';
+  const connector = await session.read(menu.href, undefined, true);
+  setStage?.('konektor Spada');
+  const entry = uniqueLink(connector, 'a[href]', (label, url) =>
+    /connect to lms polinema/i.test(label) && url.hostname === new URL(SPADA).hostname);
+  let spada = await session.read(entry.href);
+  if (spada.url.origin !== SPADA) throw new CampusError('Konektor tidak membuka Spada.');
+  const landing = load(spada.body);
+  if (landing('script:not([src])').toArray().some(el => landing(el).text().trim() === 'window.location=String(window.location);')) {
+    spada = await session.read(spada.url.href);
+  }
+  if (spada.url.origin !== SPADA) throw new CampusError('Daftar kelas tidak terbuka di Spada.');
+  return spada;
+}
+
+export function campusErrorMessage(error: unknown) {
+  if (error instanceof CampusError) return error.message;
+  if (error instanceof TypeError) {
+    const code = (error.cause as NodeJS.ErrnoException | undefined)?.code;
+    return typeof code === 'string' && /^[A-Z0-9_]+$/.test(code) ? 'Koneksi gagal (' + code + ').' : 'Koneksi atau alamat navigasi tidak valid.';
+  }
+  if (error instanceof Error && ['TimeoutError', 'AbortError'].includes(error.name)) return 'Batas waktu koneksi terlampaui.';
+  return 'Respons kampus belum dapat dibaca.';
+}
