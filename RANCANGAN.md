@@ -103,9 +103,11 @@ Antrean menggabungkan permintaan ulang per anggota, mengizinkan dua pekerja kamp
 
 **M3 lulus uji lokal pada 28 November 2026.** PostgreSQL menegakkan isolasi dua akun pada ID tugas yang sama. Dua permintaan bersamaan mengembalikan ID pekerjaan yang sama dan pekerja kedua tidak mengambil pekerjaan aktif. Uji juga memulihkan progres setelah masa sewa berakhir, menolak penyimpanan dari pekerja lama, dan mempertahankan kebijakan isolasi setelah cadangan sintetis dipulihkan. Uji lokal API menggunakan respons Supabase dan LMS sintetis.
 
-**Bukti Preview awal M3 pada 28 November 2026.** Dua akun sintetis masuk melalui Supabase Auth pada rancangan sebelumnya. Mereka melihat satu ID tugas dengan status berbeda. Dua permintaan pembaruan dari akun A menghasilkan satu ID pekerjaan. Setelah A memutus koneksi, data lama A tetap terbaca, permintaan pembaruan A ditolak, dan B tetap tersambung. RLS aktif pada tiga tabel anggota dan dua tabel privat. Alur login SIAKAD perlu diuji di Preview setelah migrasi baru diterapkan.
+**Bukti Preview awal M3 pada 28 November 2026.** Dua akun sintetis masuk melalui Supabase Auth pada rancangan sebelumnya. Mereka melihat satu ID tugas dengan status berbeda. Dua permintaan pembaruan dari akun A menghasilkan satu ID pekerjaan. Setelah A memutus koneksi, data lama A tetap terbaca, permintaan pembaruan A ditolak, dan B tetap tersambung. RLS aktif pada tiga tabel anggota dan dua tabel privat.
 
 **Revisi login SIAKAD lulus uji lokal.** Verifikasi identitas kampus membuat sesi web tanpa akun email. PostgreSQL mempertahankan riwayat akun lama, memberi akses sesuai pemilik sesi, menolak sesi kedaluwarsa, dan mempertahankan aturan antrean. Kredensial dapat disimpan dalam bentuk terenkripsi dengan pilihan sinkronisasi otomatis.
+
+**Login langsung SIAKAD lulus uji Preview pada 28 November 2026.** Akun kampus pemilik berhasil masuk melalui formulir uji. Setelah halaman dimuat ulang, sesi web tetap aktif. Tombol **Keluar** mengembalikan halaman ke formulir login dan menghapus sesi web dari database. Pemeriksaan database menemukan nol kata sandi tersimpan dan nol pekerjaan sinkronisasi untuk akun ini. Pada Supabase uji, dua sesi sintetis membaca status tugas masing-masing, dua permintaan pembaruan memakai satu ID pekerjaan, dan logout satu akun tidak memutus sesi akun lain. Sinkronisasi otomatis dengan akun kampus nyata belum diuji dalam putaran ini.
 
 Skema pada proyek uji diterapkan melalui SQL Editor Supabase. Riwayat migrasi CLI belum tercatat di proyek uji tersebut.
 
