@@ -1,5 +1,6 @@
 import { load } from 'cheerio';
 import { assignmentFields } from './assignments.ts';
+import { calendarReader } from './deadlines.ts';
 import { CampusAuthRequired, CampusError, CampusSession, campusErrorMessage, campusUrl, compact, MOODLE, openSpada, SPADA } from './campus.ts';
 import type { Page } from './campus.ts';
 
@@ -7,7 +8,7 @@ type CourseLink = { name: string } & (
   { state: 'linked'; url: URL } | { state: 'unlinked' } | { state: 'failed'; reason: string }
 );
 type Assignment = { id: string; url: string; title: string; submission: Submission; statusText: string;
-  gradingText: string | null; dueText: string | null; checkedAt: string };
+  gradingText: string | null; dueText: string | null; dueAt?: string | null; checkedAt: string };
 type Submission = 'submitted' | 'not_submitted' | 'draft' | 'unknown';
 export type CourseResult = { name: string; durationMs: number } & (
   { state: 'unlinked' } | { state: 'failed'; reason: string } |
@@ -131,7 +132,7 @@ async function scanCourse(read: (url: string) => Promise<Page>, course: CourseLi
   }
 }
 
-type SemesterProgress = { completedCourses: ReadonlySet<string>; save: (key: string, course: CourseResult) => Promise<void> };
+type SemesterProgress = { completedCourses: ReadonlySet<string>; verifyDates?: boolean; save: (key: string, course: CourseResult) => Promise<void> };
 
 export async function scanSemester(config: { nim: string; password: string }, transport: typeof fetch = fetch,
   signal = AbortSignal.timeout(105_000), progress?: SemesterProgress): Promise<ScanResult> {
@@ -163,6 +164,7 @@ export async function scanSemester(config: { nim: string; password: string }, tr
     const sources = discoverCourses(spada);
     const linkedAtMs = elapsed(start);
     const courses: CourseResult[] = [];
+    const verifyDate = calendarReader(read);
     for (const course of sources) {
       stage = 'kelas dan tugas Moodle';
       if (progress) signal.throwIfAborted();
@@ -170,6 +172,16 @@ export async function scanSemester(config: { nim: string; password: string }, tr
       if (directId && progress?.completedCourses.has(`moodle:${directId}`)) continue;
       currentCourse = course.state === 'linked' ? course.url.href : null;
       const result = await scanCourse(read, course, signal);
+      if (progress?.verifyDates && 'assignments' in result) {
+        for (const task of result.assignments) {
+          try { task.dueAt = await verifyDate(task.id, task.dueText); }
+          catch (error) {
+            signal.throwIfAborted();
+            if (error instanceof CampusAuthRequired || error instanceof CampusSessionExpired) throw error;
+            task.dueAt = null;
+          }
+        }
+      }
       const id = 'courseId' in result ? result.courseId : directId;
       const key = id ? `moodle:${id}` : `spada:${course.name}`;
       await progress?.save(key, result);

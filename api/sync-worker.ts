@@ -11,7 +11,7 @@ export type SyncOutcome = 'complete' | 'partial' | 'failed' | 'reconnect' | 'int
 function coursePayload(key: string, course: CourseResult) {
   const assignments = 'assignments' in course ? course.assignments.map(task => ({ id: task.id, title: task.title,
     submission: task.submission, status_text: task.statusText, grading_text: task.gradingText,
-    due_text: task.dueText, checked_at: task.checkedAt })) : [];
+    due_text: task.dueText, due_at: task.dueAt ?? null, checked_at: task.checkedAt })) : [];
   return { key, name: course.name, state: course.state, listed: 'activityIds' in course ? course.activityIds : [], assignments };
 }
 
@@ -41,6 +41,7 @@ export async function runClaim(env: NodeJS.ProcessEnv, store: ReturnType<typeof 
     const signal = AbortSignal.any([AbortSignal.timeout(95_000), revoked.signal]);
     const result = await scanSemester(credentials, campus, signal, {
       completedCourses: new Set(job.completed_courses),
+      verifyDates: true,
       async save(key, course) {
         if (!await store.rpc<boolean>('save_course', { ...lease, p_course: coursePayload(key, course) })) {
           revoked.abort();

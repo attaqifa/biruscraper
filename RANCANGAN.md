@@ -15,7 +15,7 @@ Mulai dengan akun sendiri, lalu bagikan alamat Biruscraper kepada teman setelah 
 5. **Perbarui atau pulihkan koneksi.** Sinkronisasi dijadwalkan setiap 30 menit sebagai interval awal. Tombol **Perbarui sekarang** memicu pekerjaan yang sama. Saat sesi kampus habis, server mencoba login ulang satu kali. Jika perlu tindakan pemilik, dasbor menampilkan **Hubungkan kembali**, alasan, dan hasil terakhir yang tersedia.
 6. **Matikan sinkronisasi atau keluar.** Memutus koneksi menghentikan sinkronisasi, menghapus kredensial kampus yang tersimpan, dan membatalkan pekerjaan aktif. Pemilik masih dapat membaca daftar tugas terakhir. Aksi **Keluar** mengakhiri sesi web di perangkat tersebut. Sinkronisasi yang telah diaktifkan dapat berjalan setelah pengguna keluar.
 
-## Beranda yang cocok untuk HP
+## Beranda untuk HP dan laptop
 
 | Pertanyaan pengguna | Jawaban di layar pertama |
 |---|---|
@@ -123,4 +123,18 @@ Skema pada proyek uji diterapkan melalui SQL Editor Supabase. Riwayat migrasi CL
 | M4 · Uji dasbor di HP dan laptop | Formulir Masuk dengan SIAKAD, daftar tugas, filter, progres, dan pengaturan sinkronisasi | Dari kedua perangkat, pemilik bisa masuk dengan NIM dan kata sandi, mengaktifkan sinkronisasi, menemukan tenggat terdekat, membedakan draf dan tugas terkirim, serta membuka tugas asli. Periksa tampilan sebelum ada data, saat satu kelas tertunda, dan saat pemilik perlu menghubungkan akun kembali. |
 | M5 · Uji pemakaian harian dengan teman | Uji coba terbatas dengan akun SIAKAD masing-masing | Setelah M3 lulus, satu teman masuk dengan akun miliknya dan mengaktifkan sinkronisasi. Tutup browser dan periksa hasil dua siklus terjadwal dari HP. Cocokkan tiap dasbor dengan LMS masing-masing. Uji pemulihan saat sesi nyata kedaluwarsa. Pastikan ketika satu anggota memutus koneksi, anggota lain tetap menerima pembaruan dan tidak ada kredensial kampus di log, tabel tugas, atau respons web. |
 
-Versi pertama siap digunakan ketika pemilik bisa membuka satu tautan dari HP, menemukan tugas yang perlu diperiksa, dan mengetahui kapan setiap informasi berhasil dibaca. Pengingat tenggat dan pengumuman kampus dapat ditambahkan sesudah ketepatan data dan pembaruan dari hosting terbukti.
+Versi pertama siap digunakan ketika pemilik bisa membuka tautan yang sama dari HP maupun laptop, menemukan tugas yang perlu diperiksa, dan mengetahui kapan setiap informasi berhasil dibaca. Pengingat tenggat dan pengumuman kampus dapat ditambahkan sesudah ketepatan data dan pembaruan dari hosting terbukti.
+
+### Mengulangi M4
+
+Dasbor Next.js ada di halaman utama. Untuk pengembangan lokal, jalankan `npm ci` dan `npm run dev`. Untuk login nyata di localhost, lingkungan server perlu konfigurasi anggota dan pekerja M3 dari proyek uji, yang dapat disimpan di `.env.local`. Terapkan migrasi tenggat setelah empat migrasi M3. Vercel menjalankan `npm run build` dan menyajikan berkas statis dari `web/out`. Data pribadi diambil melalui sesi pada `/api/member`. Tombol pembaruan dan antrean login membangunkan pekerja milik sesi melalui `/api/member-sync`.
+
+Uji browser `npm run test:ui` menjalankan alur yang sama pada viewport laptop 1440 × 960 dan HP 390 × 844, memakai Chrome serta data sintetis. Jalankan juga `npm test`, `npm run typecheck`, dan `npm run build`. Untuk uji hosting, bandingkan judul, tenggat, dan status akun uji dengan halaman tugas Moodle.
+
+Pada uji baca lokal 28 November 2026, 23 dari 30 tugas memiliki waktu yang cocok antara teks detail dan peristiwa kalender Moodle untuk ID tugas yang sama. Tiga tenggat ditampilkan sesuai teks sumber dengan keterangan “Tenggat perlu diperiksa”, dan empat tugas tidak memiliki tenggat. Pemindaian berlangsung 28,6 detik. Data dari sinkronisasi sebelum M4 tetap terbaca dan dapat diperiksa dengan pembaruan berikutnya.
+
+**Uji akun pemilik di Preview M4 pada 28 November 2026.** Deployment `563ad06` membuka riwayat dari M3 setelah login SIAKAD tanpa izin penyimpanan kata sandi. Memuat ulang halaman mempertahankan sesi. “Semua tugas” memuat 30 tautan Moodle unik. Filter menunjukkan 21 tugas sudah dikumpulkan dan 9 belum ada pengumpulan. Pencarian menemukan satu tugas pembanding. Judul, status pengumpulan, dan teks tenggatnya cocok dengan detail Moodle yang dibaca melalui sesi kampus baru.
+
+Agenda yang sama menampilkan sembilan tugas yang perlu diperiksa pada viewport laptop 1440 × 960 dan HP 390 × 844 tanpa gulir horizontal. Alur persetujuan, pembaruan sebagian, dan koneksi ulang juga lulus uji dengan data sintetis pada kedua ukuran layar.
+
+**M4 lulus di Preview pada 28 November 2026.** Setelah pemilik mengizinkan penyimpanan kredensial terenkripsi, sinkronisasi pertama dari dasbor selesai pukul 22.53 WIB. Tombol **Perbarui sekarang** menjalankan pembaruan kedua yang selesai pukul 22.54 WIB. Kedua pembaruan menghasilkan 30 tugas, dengan 21 sudah dikumpulkan dan 9 belum ada pengumpulan. Dari 30 tugas, 23 tenggat terverifikasi terhadap kalender Moodle, tiga hanya memiliki teks tenggat, dan empat tanpa tenggat. Waktu pada tugas pembanding ditampilkan dalam WIB dan cocok dengan Moodle. Koneksi tetap aktif sesuai pilihan pemilik. Pembaruan terjadwal saat browser ditutup masuk ke M5.
