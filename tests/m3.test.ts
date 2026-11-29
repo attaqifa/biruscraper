@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { memberApi } from '../api/member.ts';
 import { workerApi } from '../api/sync-worker.ts';
+import { POST as scheduleDispatch, runScheduledSync } from '../api/scheduled-sync.ts';
 import { campusLoginPreview } from '../api/campus-login-preview.ts';
 import { MOODLE, SIAKAD, SPADA } from '../src/campus.ts';
 import { credentialVault } from '../src/m3/credentials.ts';
@@ -258,6 +259,50 @@ test('pekerja menyimpan hasil pertama saat jaringan putus dan melewati kelas dar
   assert.deepEqual(await (await resumed.run()).json(), { status: 'complete' });
   assert.deepEqual(resumed.info.courses, ['11']);
   assert.equal(resumed.info.details, 0);
+});
+
+test('jadwal yang belum diaktifkan tidak mengambil pekerjaan dan permintaan biasa ditolak SDK', async () => {
+  const unexpected: typeof fetch = async () => { throw new Error('Unexpected outbound request'); };
+  assert.deepEqual(await runScheduledSync(env, unexpected, unexpected), { enabled: false, outcomes: [], claimFailed: false });
+  assert.equal((await scheduleDispatch(request({}))).status, 400);
+});
+
+test('jadwal memproses paling banyak dua akun dan menyimpan hasil sesuai pemilik lease', async () => {
+  const campus = serveCampus();
+  const owners = [owner, other];
+  const tokens = ['lease-a', 'lease-b'];
+  const stored = new Map<string, string>();
+  let claims = 0;
+  const database: typeof fetch = async (input, init) => {
+    const rpc = new URL(String(input)).pathname.split('/').at(-1);
+    const args = JSON.parse(String(init?.body));
+    if (rpc === 'birus_claim') {
+      const user = owners[claims];
+      return Response.json({ user_id: user, token: tokens[claims++], sealed: vault.seal(user, credentials), completed_courses: [] });
+    }
+    assert.equal(args.p_token, tokens[owners.indexOf(args.p_user)]);
+    if (rpc === 'birus_finish') stored.set(args.p_user, args.p_state);
+    return Response.json(true);
+  };
+
+  const result = await runScheduledSync({ ...env, BIRUS_M5_ENABLED: '1' }, database, campus.fetchCampus);
+  assert.deepEqual(result, { enabled: true, outcomes: ['complete', 'complete'], claimFailed: false });
+  assert.equal(claims, 2);
+  assert.equal(campus.info.logins, 2);
+  assert.deepEqual(stored, new Map([[owner, 'complete'], [other, 'complete']]));
+});
+
+test('jadwal menyelesaikan pekerjaan pertama ketika claim berikutnya gagal', async () => {
+  const campus = serveCampus();
+  let claims = 0;
+  const database: typeof fetch = async input => {
+    if (!new URL(String(input)).pathname.endsWith('/birus_claim')) return Response.json(true);
+    if (claims++) return new Response(null, { status: 503 });
+    return Response.json({ user_id: owner, token: other, sealed: vault.seal(owner, credentials), completed_courses: [] });
+  };
+
+  const result = await runScheduledSync({ ...env, BIRUS_M5_ENABLED: '1' }, database, campus.fetchCampus);
+  assert.deepEqual(result, { enabled: true, outcomes: ['complete'], claimFailed: true });
 });
 
 test('Preview menjalankan pekerjaan milik sesi sendiri dan login ulang sekali saat sesi Moodle dibuat habis', async () => {

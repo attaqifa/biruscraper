@@ -9,6 +9,17 @@
     "api/member.ts": { "maxDuration": 60 },
     "api/member-sync.ts": { "maxDuration": 120 },
     "api/campus-login-preview.ts": { "maxDuration": 120 },
-    "api/sync-worker.ts": { "maxDuration": 120 }
+    "api/sync-worker.ts": { "maxDuration": 120 },
+    "api/scheduled-sync.ts": {
+      "maxDuration": 120,
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "birus-member-sync": {
+      "schedule": "*/15 * * * *",
+      "timezone": "Asia/Jakarta",
+      "function": "api/scheduled-sync"
+    }
   }
 }
