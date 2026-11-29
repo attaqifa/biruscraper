@@ -3,7 +3,6 @@ import test from 'node:test';
 import { memberApi } from '../api/member.ts';
 import { workerApi } from '../api/sync-worker.ts';
 import { POST as scheduleDispatch, runScheduledSync } from '../api/scheduled-sync.ts';
-import { campusLoginPreview } from '../api/campus-login-preview.ts';
 import { MOODLE, SIAKAD, SPADA } from '../src/campus.ts';
 import { credentialVault } from '../src/m3/credentials.ts';
 import { sessionHash } from '../src/m3/session.ts';
@@ -75,52 +74,6 @@ test('brankas mengacak ciphertext, mengikatnya pada pemilik, dan memisahkan sidi
 test('endpoint M3 baru tersedia setelah diaktifkan pada lingkungan server', async () => {
   assert.equal((await memberApi({})(request())).status, 404);
   assert.equal((await workerApi({})(request({}))).status, 404);
-});
-
-test('formulir Preview membawa sesi saat dimuat ulang dan selalu menguji login tanpa menyimpan kata sandi', async () => {
-  const path = '/api/campus-login-preview';
-  const url = dashboard + path;
-  const token = '__Host-birus_session=' + 'x'.repeat(43);
-  const calls: string[] = [];
-  let active = false;
-  const memberFetch = async (incoming: Request) => {
-    calls.push(incoming.method);
-    assert.equal(new URL(incoming.url).pathname, '/api/member');
-    const authenticated = incoming.headers.get('Cookie') === token && active;
-    if (incoming.method === 'GET') return authenticated ? Response.json({ private: 'not in HTML' }) : new Response(null, { status: 401 });
-    const input = await incoming.json();
-    if (input.action === 'logout') {
-      assert.equal(authenticated, true);
-      active = false;
-      return new Response(null, { status: 204, headers: { 'Set-Cookie': '__Host-birus_session=; Max-Age=0' } });
-    }
-    assert.deepEqual(input, { action: 'login', ...credentials, autoSync: false });
-    active = true;
-    return Response.json({ status: 'signed_in' }, { headers: { 'Set-Cookie': token + '; Secure; HttpOnly' } });
-  };
-  assert.equal((await campusLoginPreview({ ...env, VERCEL_ENV: 'production' }, memberFetch)(new Request(url))).status, 404);
-  const probe = campusLoginPreview({ ...env, VERCEL_ENV: 'preview' }, memberFetch);
-  const post = (payload: Record<string, string>, cookie = '', origin = dashboard) => new Request(url, {
-    method: 'POST', headers: { Origin: origin, Cookie: cookie }, body: new URLSearchParams(payload),
-  });
-  assert.equal((await probe(post(credentials, '', 'https://other.test'))).status, 403);
-  assert.deepEqual(calls, []);
-  const open = await probe(new Request(url));
-  assert.match(await open.text(), /Jalankan uji/);
-  assert.equal((await probe(post({ ...credentials, autoSync: 'true' }))).status, 400);
-  assert.deepEqual(calls, ['GET']);
-  const login = await probe(post(credentials));
-  assert.equal(login.status, 303);
-  assert.equal(login.headers.get('Location'), path);
-  assert.match(login.headers.get('Set-Cookie') ?? '', /HttpOnly/);
-  const refresh = await probe(new Request(url, { headers: { Cookie: token } }));
-  const html = await refresh.text();
-  assert.match(html, /Sesi Biruscraper aktif/);
-  assert.doesNotMatch(html, /private|synthetic-password/);
-  const logout = await probe(post({ action: 'logout' }, token));
-  assert.equal(logout.status, 303);
-  assert.match(logout.headers.get('Set-Cookie') ?? '', /Max-Age=0/);
-  assert.match(await (await probe(new Request(url, { headers: { Cookie: token } }))).text(), /Jalankan uji/);
 });
 
 test('NIM dan kata sandi membuka sesi web; izin penyimpanan dan identitas diuji terpisah', async () => {
@@ -303,58 +256,4 @@ test('jadwal menyelesaikan pekerjaan pertama ketika claim berikutnya gagal', asy
 
   const result = await runScheduledSync({ ...env, BIRUS_M5_ENABLED: '1' }, database, campus.fetchCampus);
   assert.deepEqual(result, { enabled: true, outcomes: ['complete'], claimFailed: true });
-});
-
-test('Preview menjalankan pekerjaan milik sesi sendiri dan login ulang sekali saat sesi Moodle dibuat habis', async () => {
-  const path = '/api/campus-login-preview';
-  const url = dashboard + path;
-  const cookie = '__Host-birus_session=' + 'y'.repeat(43);
-  const hash = sessionHash(new Request(url, { headers: { Cookie: cookie } }));
-  const logins: unknown[] = [];
-  let connected = false;
-  const memberFetch = async (incoming: Request) => {
-    if (incoming.method === 'GET') return Response.json({ account: { connection: connected ? 'connected' : 'disconnected', sync: 'complete' },
-      courses: [{ state: 'complete' }], assignments: [{ submission: 'submitted', due_text: null, title: 'rahasia-judul' }] });
-    const input = await incoming.json();
-    if (input.action === 'login') {
-      logins.push(input.autoSync);
-      connected = input.autoSync;
-      return Response.json({ status: 'queued' }, { headers: { 'Set-Cookie': cookie + '; Secure; HttpOnly' } });
-    }
-    if (input.action === 'refresh') return connected ? Response.json({ jobId: 'job' }, { status: 202 }) : Response.json({}, { status: 409 });
-    throw new Error('Unexpected member action ' + input.action);
-  };
-  const rpcs: string[] = [];
-  const finished: string[] = [];
-  const database: typeof fetch = async (input, init) => {
-    const name = new URL(String(input)).pathname.split('/').at(-1)!;
-    const args = JSON.parse(String(init?.body));
-    rpcs.push(name);
-    if (name === 'birus_session_claim') {
-      assert.equal(args.p_session_hash, hash);
-      return Response.json({ user_id: owner, token: other, sealed: vault.seal(owner, credentials), completed_courses: [] });
-    }
-    if (name === 'birus_finish') finished.push(args.p_state);
-    return Response.json(true);
-  };
-  const campus = serveCampus();
-  const probe = campusLoginPreview({ ...env, VERCEL_ENV: 'preview' }, memberFetch, database, campus.fetchCampus);
-  const post = (payload: Record<string, string>) => new Request(url, {
-    method: 'POST', headers: { Origin: dashboard, Cookie: cookie }, body: new URLSearchParams(payload),
-  });
-  assert.equal((await probe(post({ action: 'sync' }))).headers.get('Location'), path + '?outcome=not_connected');
-  assert.equal(rpcs.length, 0);
-  assert.equal((await probe(post({ ...credentials, autoSync: 'on' }))).status, 303);
-  assert.deepEqual(logins, [true]);
-  const synced = await probe(post({ action: 'sync_expired' }));
-  assert.equal(synced.headers.get('Location'), path + '?outcome=complete&logins=2&expired=1');
-  assert.equal(campus.info.logins, 2);
-  assert.equal(campus.info.details, 1);
-  assert.deepEqual(finished, ['complete']);
-  assert.ok(!rpcs.includes('birus_claim'));
-  const html = await (await probe(new Request(url + '?outcome=complete&logins=2&expired=1', { headers: { Cookie: cookie } }))).text();
-  assert.match(html, /Sinkronisasi selesai/);
-  assert.match(html, /Login SIAKAD selama pekerjaan: 2/);
-  assert.match(html, /Sesi Moodle dibuat habis/);
-  assert.doesNotMatch(html, /rahasia-judul|synthetic-password/);
 });

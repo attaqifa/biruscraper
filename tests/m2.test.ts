@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import browserProbe from '../api/m2-browser.ts';
 import { MOODLE, SIAKAD, SPADA } from '../src/campus.ts';
 import { scanSemester, summarizeSemester } from '../src/m2.ts';
 
@@ -80,26 +79,4 @@ test('M2 tidak menyatakan nol kelas ketika galeri tidak dikenali', async () => {
   const result = await scanSemester(account, mockCampus('<form>Login</form>', {}, {}));
   assert.equal(result.state, 'failed');
   assert.equal(result.stage, 'daftar kelas aktif Spada');
-});
-
-test('halaman M2 dibatasi ke Preview uji, dengan Origin yang cocok dan tanpa cache', async t => {
-  const env = process.env.VERCEL_ENV;
-  const flag = process.env.M1_BROWSER_PROBE;
-  t.after(() => {
-    if (env === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = env;
-    if (flag === undefined) delete process.env.M1_BROWSER_PROBE; else process.env.M1_BROWSER_PROBE = flag;
-  });
-  const url = 'https://example.test/api/m2-browser';
-  process.env.VERCEL_ENV = 'production';
-  process.env.M1_BROWSER_PROBE = '1';
-  assert.equal((await browserProbe.fetch(new Request(url))).status, 404);
-  process.env.VERCEL_ENV = 'preview';
-  delete process.env.M1_BROWSER_PROBE;
-  assert.equal((await browserProbe.fetch(new Request(url))).status, 404);
-  process.env.M1_BROWSER_PROBE = '1';
-  const response = await browserProbe.fetch(new Request(url));
-  assert.match(response.headers.get('Cache-Control') ?? '', /no-store/);
-  assert.match(await response.text(), /action="\/api\/m2-browser"/);
-  const foreign = new Request(url, { method: 'POST', headers: { Origin: 'https://other.test' } });
-  assert.equal((await browserProbe.fetch(foreign)).status, 403);
 });

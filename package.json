@@ -10,8 +10,6 @@
     "dev": "node --env-file-if-exists=.env.local web/dev.ts",
     "build": "next build web --webpack",
     "test:ui": "playwright test",
-    "m1": "node --env-file-if-exists=.env.m1.local scripts/m1.ts",
-    "m2": "node --env-file-if-exists=.env.m1.local scripts/m2.ts",
     "test": "node --test tests/*.test.ts",
     "typecheck": "tsc --noEmit && tsc --project web --noEmit"
   },
