@@ -1,6 +1,38 @@
 import { expect, test } from '@playwright/test';
 import type { Snapshot, Task } from '../../web/app/model.ts';
 
+test('kalender akademik memakai tanggal resmi dan menyertakan kedua semester', async ({ page }, info) => {
+  await page.clock.setFixedTime(new Date('2026-11-30T01:00:00Z'));
+  const data: Snapshot = { account: { connection: 'connected', sync: 'complete', last_attempt_at: null, last_complete_at: null },
+    courses: [], assignments: [] };
+  await page.route('**/api/member', route => route.fulfill({ json: data }));
+  await page.goto('/');
+  const panel = page.getByRole('region', { name: 'Kalender akademik' });
+  const overview = panel.locator('.academic-calendar-overview');
+  await expect(overview).toContainText('Tahun akademik 2026/2027');
+  await expect(overview).toContainText('Ujian Akhir Semester (UAS)');
+  await expect(overview).toContainText('14–18 Des 2026 · Semester Ganjil');
+  await panel.getByText('Lihat semua tanggal').click();
+  await expect(panel.getByRole('heading', { name: 'Semester Genap' })).toBeVisible();
+  await expect(panel.getByText('24 Des 2026–6 Feb 2027')).toBeVisible();
+  await expect(panel.getByText('25–29 Jan 2027')).toBeVisible();
+  await expect(panel.getByText('14–18 Jun 2027')).toBeVisible();
+  await expect(panel.getByRole('link', { name: 'Buka kalender resmi Polinema' })).toHaveAttribute('href',
+    'https://www.polinema.ac.id/akademik/mahasiswa/kalender-akademik/');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await page.screenshot({ path: info.outputPath('academic-calendar.png'), fullPage: true });
+  await expect(panel.getByText('Hari Raya Natal')).toBeHidden();
+  await panel.getByText('Hari libur nasional').click();
+  await expect(panel.getByText('Hari Raya Natal')).toBeVisible();
+
+  await page.clock.setFixedTime(new Date('2027-01-24T17:00:00Z'));
+  await page.reload();
+  await expect(overview).toContainText('25–29 Jan 2027 · Semester Genap');
+  await page.clock.setFixedTime(new Date('2027-09-01T00:00:00Z'));
+  await page.reload();
+  await expect(overview).toContainText('Lihat sumber Polinema untuk kalender tahun berjalan.');
+});
+
 test('agenda kuis menampilkan WIB, tautan Moodle, dan riwayat yang bisa dibuka', async ({ page }, info) => {
   const now = '2026-11-30T01:00:00Z';
   await page.clock.setFixedTime(new Date(now));

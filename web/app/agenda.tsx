@@ -5,6 +5,7 @@ import { ArrowUpRight, BookOpen, CalendarDays, Check, ChevronDown, CircleAlert, 
 import { group, groups, stamp, submissionLabels, type Snapshot, type Task } from './model';
 import { WeeklySchedule } from './weekly-schedule';
 import { QuizAgenda } from './quiz-agenda';
+import { AcademicCalendar } from './academic-calendar';
 
 const states = { complete: 'Sudah diperiksa', partial: 'Terbaca sebagian', failed: 'Belum berhasil diperiksa', unlinked: 'LMS belum tertaut' };
 const syncLabels = { idle: 'Menunggu pembaruan pertama', queued: 'Menunggu giliran', running: 'Sedang membaca kelas', complete: 'Pembaruan selesai', partial: 'Sebagian data tertunda', failed: 'Pembaruan terhenti' };
@@ -48,6 +49,7 @@ export function Agenda({ data, openSettings, refresh, disabled, retry }: { data:
         {connected ? retry ? 'Coba perbarui lagi' : working ? 'Memperbarui…' : 'Perbarui sekarang' : account.connection === 'reconnect' ? 'Hubungkan kembali' : 'Aktifkan sinkronisasi'}</button></div>
     {(working || account.sync === 'partial' || account.sync === 'failed' || account.connection === 'reconnect') && <div role="status" className="notice"><Clock3 size={17}/><span>{syncLabels[account.sync]}. {working && completed > 0 && completed + ' kelas selesai diperiksa.'} {account.sync === 'partial' && 'Periksa rincian di agenda.'} {account.connection === 'reconnect' && 'Hubungkan kembali akun SIAKAD.'}</span></div>}
     <WeeklySchedule schedule={data.schedule} now={now} connected={connected} working={working}/>
+    <AcademicCalendar now={now}/>
     <div className="workspace"><div className="list-pane">
       <QuizAgenda quizzes={data.quizzes} courses={data.courses} connected={connected} working={working} now={now}/>
       <section aria-label="Daftar tugas"><div className="tabs">

@@ -196,6 +196,12 @@ Beranda **Hari ini** menampilkan kelas berikutnya, tugas yang perlu dikerjakan, 
 - Ambil periode UTS/UAS, libur, dan tenggat daftar ulang dari kalender resmi semester aktif. Tampilkan periode ujian di kalender, lalu gunakan rincian jam dan ruang dari jadwal kelas ketika tersedia. [Kalender akademik JTI](https://jti.polinema.ac.id/kalender-akademik/)
 - **Selesai jika** tanggal awal dan akhir cocok dengan sumber, kalender menampilkan semester yang benar, dan revisi menggantikan entri lama.
 
+**Kalender Polinema 2026/2027**
+
+- Agenda menampilkan kegiatan terdekat atau yang sedang berlangsung. Periode UTS, UAS, remedial, libur, dan daftar ulang mahasiswa lama dapat dilihat per semester. Hari libur ditampilkan sesuai kalender Polinema. [Kalender resmi Polinema](https://www.polinema.ac.id/akademik/mahasiswa/kalender-akademik/)
+- Dokumen resmi berbentuk pindai. Tanggal diperiksa dari PDF revisi dan disimpan sebagai satu [berkas kalender](src/academic-calendar.json). Dokumen berisi periode kampus. Rincian jam dan ruang ujian per kelas masih menunggu sumber resmi.
+- Jalankan `npm run calendar:check` untuk memeriksa tautan dan isi PDF. Saat ada revisi, cocokkan tanggal dan ganti isi berkas kalender dengan satu versi terbaru, lalu jalankan pemeriksa sumber dan build.
+
 ### 5. Tambahkan presensi dan status KRS
 
 - Periksa menu akun mahasiswa dan mulai dari data yang tersedia. Tampilkan ringkasan presensi per mata kuliah dan status validasi KRS semester aktif sesuai catatan SIAKAD, dengan waktu terakhir diperiksa.

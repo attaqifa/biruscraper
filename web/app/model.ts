@@ -20,6 +20,7 @@ const minuteMs = 60_000;
 const dayMs = 24 * 60 * minuteMs;
 const wibOffset = 7 * 60 * minuteMs;
 const wibDay = (ms: number) => Math.floor((ms + wibOffset) / dayMs);
+export const wibDate = (ms: number) => new Date(wibDay(ms) * dayMs).toISOString().slice(0, 10);
 export const weekdays = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 
 export function nextMeeting(meetings: WeeklySchedule['meetings'], now: number) {

@@ -1,0 +1,56 @@
+{
+  "year": "2026/2027",
+  "starts_on": "2026-08-01",
+  "ends_on": "2027-08-31",
+  "source": {
+    "page": "https://www.polinema.ac.id/akademik/mahasiswa/kalender-akademik/",
+    "pdf": "https://www.polinema.ac.id/wp-content/uploads/2026/10/REV-Kalender-Akademik-26-27.pdf",
+    "sha256": "52e517a8fd6b5c2dbd355b87474af305be06ca1cc00577c541abdefbf5a7d7b5"
+  },
+  "groups": [
+    {
+      "kind": "semester",
+      "label": "Semester Ganjil",
+      "events": [
+        { "title": "Daftar ulang mahasiswa lama", "starts_on": "2026-08-10", "ends_on": "2026-08-14" },
+        { "title": "Ujian Tengah Semester (UTS)", "starts_on": "2026-10-12", "ends_on": "2026-10-16" },
+        { "title": "Ujian Akhir Semester (UAS)", "starts_on": "2026-12-14", "ends_on": "2026-12-18" },
+        { "title": "Remedial", "starts_on": "2026-12-21", "ends_on": "2026-12-23" },
+        { "title": "Libur akhir semester", "starts_on": "2026-12-24", "ends_on": "2027-02-06" }
+      ]
+    },
+    {
+      "kind": "semester",
+      "label": "Semester Genap",
+      "events": [
+        { "title": "Daftar ulang mahasiswa lama", "starts_on": "2027-01-25", "ends_on": "2027-01-29" },
+        { "title": "Libur Idulfitri", "starts_on": "2027-03-08", "ends_on": "2027-03-19" },
+        { "title": "Ujian Tengah Semester (UTS)", "starts_on": "2027-04-12", "ends_on": "2027-04-16" },
+        { "title": "Ujian Akhir Semester (UAS)", "starts_on": "2027-06-14", "ends_on": "2027-06-18" },
+        { "title": "Remedial", "starts_on": "2027-06-21", "ends_on": "2027-06-23" },
+        { "title": "Libur akhir semester", "starts_on": "2027-06-24", "ends_on": "2027-08-21" }
+      ]
+    },
+    {
+      "kind": "holidays",
+      "label": "Hari libur nasional",
+      "events": [
+        { "title": "Hari Kemerdekaan RI", "starts_on": "2026-08-17", "ends_on": "2026-08-17" },
+        { "title": "Maulid Nabi Muhammad SAW", "starts_on": "2026-08-25", "ends_on": "2026-08-25" },
+        { "title": "Hari Raya Natal", "starts_on": "2026-12-25", "ends_on": "2026-12-25" },
+        { "title": "Tahun Baru Masehi", "starts_on": "2027-01-01", "ends_on": "2027-01-01" },
+        { "title": "Isra Mikraj Nabi Muhammad SAW", "starts_on": "2027-01-05", "ends_on": "2027-01-05" },
+        { "title": "Tahun Baru Imlek", "starts_on": "2027-02-06", "ends_on": "2027-02-06" },
+        { "title": "Hari Raya Nyepi", "starts_on": "2027-03-08", "ends_on": "2027-03-08" },
+        { "title": "Hari Raya Idulfitri", "starts_on": "2027-03-10", "ends_on": "2027-03-10" },
+        { "title": "Wafat Yesus Kristus", "starts_on": "2027-03-26", "ends_on": "2027-03-26" },
+        { "title": "Hari Buruh Sedunia", "starts_on": "2027-05-01", "ends_on": "2027-05-01" },
+        { "title": "Kenaikan Yesus Kristus", "starts_on": "2027-05-06", "ends_on": "2027-05-06" },
+        { "title": "Hari Raya Iduladha", "starts_on": "2027-05-17", "ends_on": "2027-05-17" },
+        { "title": "Hari Raya Waisak", "starts_on": "2027-05-20", "ends_on": "2027-05-20" },
+        { "title": "Hari Lahir Pancasila", "starts_on": "2027-06-01", "ends_on": "2027-06-01" },
+        { "title": "Tahun Baru Hijriah", "starts_on": "2027-06-06", "ends_on": "2027-06-06" }
+      ]
+    }
+  ]
+}

@@ -61,6 +61,24 @@ a{color:var(--blue);text-underline-offset:3px}
 .schedule-day h3{font-size:.9rem;margin:0 0 6px}.schedule-day ul{list-style:none;padding:0}
 .schedule-day li{display:grid;grid-template-columns:126px minmax(0,1fr);gap:4px 12px;padding:5px 0;font-size:.91rem}
 .schedule-day li>span{color:var(--muted)}.schedule-day li p{font-size:.84rem}
+.academic-calendar{margin-bottom:28px;border-block:1px solid var(--line)}
+.academic-calendar-overview{display:grid;grid-template-columns:1fr 2fr;align-items:start;gap:8px 22px;padding:16px 0 0}
+.academic-calendar-overview h2{font-size:1.08rem;margin-bottom:3px}
+.academic-calendar p{font-size:.88rem}
+.academic-calendar-next{min-width:0}
+.academic-calendar-next strong{font-size:1rem;font-weight:690}
+.academic-calendar-details summary{display:flex;align-items:center;gap:6px;width:fit-content;min-height:44px;color:var(--blue);font-size:.88rem;font-weight:650;list-style:none}
+.academic-calendar-details summary::-webkit-details-marker{display:none}
+.academic-calendar details[open]>summary svg{transform:rotate(180deg)}
+.academic-calendar-source{display:flex;align-items:center;justify-content:space-between;gap:0 16px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:6px}
+.academic-calendar-source a{display:inline-flex;align-items:center;gap:4px;min-height:44px;font-size:.88rem;font-weight:650}
+.academic-calendar-groups,.academic-calendar-holidays .rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}
+.academic-calendar-groups{row-gap:18px;padding:8px 0 12px}
+.academic-calendar-groups h3{margin:0 0 6px;font-size:.93rem}
+.academic-calendar-holidays,.academic-calendar li{border-top:1px solid var(--line)}
+.academic-calendar li{padding:7px 0;font-size:.88rem}
+.academic-calendar li strong{font-weight:650}
+@media(max-width:740px){.academic-calendar-overview,.academic-calendar-groups,.academic-calendar-holidays .rows{grid-template-columns:1fr}}
 .workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(205px,24%);align-items:start;gap:clamp(22px,3.3vw,50px)}
 .tabs{gap:22px;border-bottom:1px solid var(--line)}
 .tabs button{position:relative;background:none;border:0;border-radius:0;padding:9px 0 15px;color:var(--muted)}
