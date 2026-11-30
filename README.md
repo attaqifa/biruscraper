@@ -1,37 +1,208 @@
+<div align="center">
+
 # Biruscraper
 
-Agenda tugas pribadi untuk mahasiswa Polinema. Masuk dengan akun SIAKAD sendiri, lalu lihat tenggat terdekat, status pengumpulan, dan tautan langsung ke setiap tugas di Moodle. Tampilan dibuat untuk HP dan laptop.
+**Agenda akademik pribadi untuk mahasiswa Polinema.**
+Tugas, kuis, jadwal kuliah, kalender akademik, presensi, dan KRS dalam satu tampilan untuk HP dan laptop.
 
-Situs: [biru.attaq.my.id](https://biru.attaq.my.id)
+[![Node.js](https://img.shields.io/badge/Node.js-24.x-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-7-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org/)
+[![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL-3FCF8E?logo=supabase&logoColor=white)](https://supabase.com/)
+[![Vercel](https://img.shields.io/badge/Deploy-Vercel-000000?logo=vercel&logoColor=white)](https://vercel.com/)
+
+[**Buka situs →**](https://biru.attaq.my.id) · [Rancangan](RANCANGAN.md) · [Laporkan masalah](https://github.com/attaqifa/biruscraper/issues)
+
+</div>
+
+---
+
+## Daftar isi
+
+- [Tentang](#tentang)
+- [Fitur](#fitur)
+- [Cara kerja](#cara-kerja)
+- [Teknologi](#teknologi)
+- [Struktur proyek](#struktur-proyek)
+- [Memulai](#memulai)
+- [Pengujian](#pengujian)
+- [Deployment](#deployment)
+- [Keamanan dan privasi](#keamanan-dan-privasi)
+- [Roadmap](#roadmap)
+- [Kontribusi](#kontribusi)
+- [Penafian](#penafian)
+
+## Tentang
+
+Biruscraper membaca data akademik dari SIAKAD dan LMS (Spada/Moodle) Polinema, lalu menyajikannya sebagai agenda pribadi. Mahasiswa masuk dengan akun SIAKAD sendiri dan langsung melihat tenggat terdekat, status pengumpulan, serta tautan ke halaman asli setiap tugas.
+
+Server tetap memperbarui data walaupun browser ditutup, selama pemilik akun mengizinkan sinkronisasi otomatis. Seluruh pembacaan berjalan tanpa AI: scraper TypeScript mengikuti jalur resmi **SIAKAD → Spada → Moodle**.
 
 ## Fitur
 
-- Login langsung dengan akun SIAKAD; setiap akun hanya melihat datanya sendiri.
-- Daftar tugas dari semua kelas semester aktif, diurutkan berdasarkan tenggat.
-- Sinkronisasi otomatis opsional, dengan izin yang bisa dicabut kapan saja.
-- Kredensial yang disimpan dienkripsi dengan AES-256-GCM.
+| Fitur | Keterangan |
+|---|---|
+| 🔐 **Login SIAKAD** | Masuk dengan NIM dan kata sandi kampus. Setiap akun hanya melihat datanya sendiri. |
+| 📝 **Tugas Moodle** | Semua *Assignment* semester aktif, diurutkan berdasarkan tenggat, lengkap dengan status pengumpulan dan tombol **Buka di LMS**. |
+| ⏱️ **Kuis Moodle** | Jam buka dan tutup (WIB), status percobaan, serta riwayat kuis yang sudah tutup. |
+| 📅 **Jadwal kuliah** | Jadwal mingguan dari SIAKAD dan panel **Kuliah berikutnya**. |
+| 🗓️ **Kalender akademik** | Periode UTS, UAS, remedial, libur, dan daftar ulang sesuai kalender resmi Polinema. |
+| 📊 **Presensi dan KRS** | Rekap alpa, izin, dan sakit per mata kuliah, serta periode cetak KRS. |
+| 🔄 **Sinkronisasi otomatis** | Opsional dan bisa dicabut kapan saja. Data terakhir tetap tampil beserta waktu pemeriksaannya. |
 
-## Stack
+## Cara kerja
 
-- Next.js dan TypeScript untuk antarmuka (ekspor statis).
-- Fungsi Vercel untuk sesi, pembacaan Moodle, dan sinkronisasi terjadwal.
-- PostgreSQL di Supabase.
+```text
+HP / laptop ──► Dasbor Next.js (Vercel) ──► Verifikasi login resmi SIAKAD
+                         │
+                         ▼
+          Fungsi Vercel ◄──► PostgreSQL (Supabase)
+          (sesi, antrean,      sesi web, data per anggota,
+           pembaca LMS)        antrean sinkronisasi
+                         │
+                         ▼
+          HTTPS ──► SIAKAD ──► Spada ──► Moodle
+```
 
-## Pengembangan
+1. **Login.** Server mengikuti login resmi SIAKAD, mencocokkan NIM, lalu membuat sesi web dalam cookie aman yang berlaku tujuh hari.
+2. **Antrean.** Tombol **Perbarui sekarang** dan Vercel Schedules (setiap 15 menit) memasukkan pekerjaan ke antrean PostgreSQL. Satu akun hanya punya satu pekerjaan aktif.
+3. **Pembacaan.** Pekerja membaca kelas semester aktif, tugas, kuis, jadwal, presensi, dan KRS. Progres disimpan per kelas sehingga pekerjaan yang terputus bisa dilanjutkan.
+4. **Pemulihan.** Jika sesi kampus habis di tengah jalan, pekerja login ulang satu kali. Jika tetap gagal, dasbor menampilkan **Hubungkan kembali**.
+
+Rincian lengkap ada di [RANCANGAN.md](RANCANGAN.md).
+
+## Teknologi
+
+- **Frontend:** [Next.js](https://nextjs.org/) 16 (ekspor statis), React 19, [Lucide](https://lucide.dev/)
+- **Backend:** Vercel Functions (Node.js 24), [Vercel Schedules](https://vercel.com/docs/schedules)
+- **Scraping:** [Cheerio](https://cheerio.js.org/) dan [tough-cookie](https://github.com/salesforce/tough-cookie)
+- **Database:** PostgreSQL di [Supabase](https://supabase.com/) dengan Row Level Security
+- **Pengujian:** `node:test` dan [Playwright](https://playwright.dev/)
+
+## Struktur proyek
+
+```text
+biruscraper/
+├── api/                  # Vercel Functions: sesi anggota, sinkronisasi, pekerja, jadwal
+├── src/                  # Scraper dan parser (tugas, kuis, jadwal, akademik, kalender)
+│   └── m3/               # Sesi kampus, HTTP, kredensial terenkripsi, klien Supabase
+├── web/                  # Antarmuka Next.js
+│   └── app/              # Halaman dan komponen agenda
+├── supabase/migrations/  # Skema database (diterapkan berurutan)
+├── tests/                # Unit test, uji SQL, dan uji browser
+├── scripts/              # Skrip utilitas, mis. pemeriksa kalender akademik
+└── vercel.json           # Konfigurasi fungsi dan jadwal sinkronisasi
+```
+
+## Memulai
+
+### Prasyarat
+
+- [Node.js](https://nodejs.org/) 24.x
+- npm
+- Proyek [Supabase](https://supabase.com/) (untuk login dan sinkronisasi)
+
+### Instalasi
 
 ```bash
+git clone https://github.com/attaqifa/biruscraper.git
+cd biruscraper
 npm install
 cp .env.example .env.local
+```
+
+### Variabel lingkungan
+
+Isi `.env.local` hanya di perangkat pribadi. Jangan commit berkas ini.
+
+| Variabel | Keterangan |
+|---|---|
+| `SUPABASE_URL` | URL proyek Supabase. |
+| `SUPABASE_SECRET_KEY` | Kunci rahasia Supabase. Hanya dipakai di server. |
+| `BIRUS_CREDENTIAL_KEY` | 32 byte acak dalam Base64URL untuk mengenkripsi kredensial kampus. Simpan salinannya terpisah dari cadangan database. |
+| `BIRUS_WORKER_SECRET` | Bearer token untuk `POST /api/sync-worker`. |
+| `BIRUS_CAMPUS_LOGIN_ENABLED` | Isi `1` setelah migrasi login diterapkan. |
+| `BIRUS_M3_ENABLED` | Isi `1` untuk menjalankan pekerja sinkronisasi. |
+| `BIRUS_M5_ENABLED` | Isi `1` untuk mengizinkan sinkronisasi terjadwal. |
+
+Buat `BIRUS_CREDENTIAL_KEY` dengan:
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+```
+
+### Database
+
+Terapkan semua berkas di [`supabase/migrations`](supabase/migrations) secara berurutan, melalui Supabase CLI atau SQL Editor.
+
+### Menjalankan
+
+```bash
 npm run dev
 ```
 
-Perintah lain:
+Buka [http://localhost:3000](http://localhost:3000).
+
+### Skrip yang tersedia
+
+| Perintah | Fungsi |
+|---|---|
+| `npm run dev` | Server pengembangan beserta API anggota |
+| `npm run build` | Build produksi ke `web/out` |
+| `npm test` | Unit test |
+| `npm run typecheck` | Pemeriksaan tipe proyek dan `web` |
+| `npm run test:ui` | Uji antarmuka dengan Playwright |
+| `npm run calendar:check` | Periksa tautan dan isi PDF kalender akademik |
+
+## Pengujian
 
 ```bash
-npm test           # unit test
-npm run typecheck  # pemeriksaan tipe
-npm run build      # build produksi
-npm run test:ui    # uji antarmuka dengan Playwright
+npm test
+npm run typecheck
+npm run test:ui
 ```
 
-Skema database ada di `supabase/migrations`. Rancangan dan catatan pengujian ada di [RANCANGAN.md](RANCANGAN.md).
+Unit test memakai data sintetis. Uji SQL di [`tests/sql`](tests/sql) memeriksa isolasi data antaranggota, sesi, dan antrean. Jalankan pada PostgreSQL uji yang kosong sesuai urutan di [RANCANGAN.md](RANCANGAN.md).
+
+## Deployment
+
+Proyek ini disiapkan untuk [Vercel](https://vercel.com/):
+
+1. Hubungkan repositori ke Vercel.
+2. Isi variabel lingkungan di pengaturan proyek.
+3. Terapkan migrasi ke database Supabase produksi.
+4. Deploy. `vercel.json` sudah mengatur durasi fungsi dan jadwal `birus-member-sync` setiap 15 menit (Asia/Jakarta).
+
+## Keamanan dan privasi
+
+- Kredensial kampus hanya disimpan jika pemilik menyetujui sinkronisasi otomatis. Kredensial dienkripsi dengan **AES-256-GCM** dan diikat ke ID pemilik.
+- Database hanya menyimpan hash token sesi. Row Level Security aktif, dan tabel pribadi hanya diakses melalui server.
+- Memutus koneksi menghapus kredensial dan antrean sinkronisasi. Riwayat data tetap bisa dibaca pemiliknya.
+- Login dibatasi jumlah percobaannya per identitas dan secara keseluruhan.
+
+Temukan celah keamanan? Mohon laporkan secara pribadi kepada pemelihara, jangan lewat issue publik.
+
+## Roadmap
+
+- [x] Tugas Moodle dengan status pengumpulan
+- [x] Login SIAKAD dan isolasi data antaranggota
+- [x] Sinkronisasi terjadwal
+- [x] Jadwal kuliah mingguan
+- [x] Kuis Moodle di agenda
+- [x] Kalender akademik
+- [x] Presensi dan KRS
+- [ ] Nilai dan KHS
+- [ ] Jadwal ujian per kelas
+- [ ] Pengingat tenggat
+
+## Kontribusi
+
+Saran dan laporan bug diterima melalui [issue](https://github.com/attaqifa/biruscraper/issues). Untuk pull request:
+
+1. Buat branch baru dari `main`.
+2. Gunakan [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, ...).
+3. Pastikan `npm test` dan `npm run typecheck` lulus.
+
+## Penafian
+
+Biruscraper adalah proyek pribadi dan **tidak berafiliasi dengan Politeknik Negeri Malang**. Data diambil dari akun milik pengguna sendiri. Selalu periksa ulang informasi penting di SIAKAD atau LMS resmi.
