@@ -3,7 +3,8 @@ import test from 'node:test';
 import { memberApi } from '../api/member.ts';
 import { workerApi } from '../api/sync-worker.ts';
 import { POST as scheduleDispatch, runScheduledSync } from '../api/scheduled-sync.ts';
-import { MOODLE, SIAKAD, SPADA } from '../src/campus.ts';
+import { ATTENDANCE_DATA_PATH, MOODLE, SIAKAD, SPADA } from '../src/campus.ts';
+import { attendancePath, krsPath } from '../src/academics.ts';
 import { credentialVault } from '../src/m3/credentials.ts';
 import { sessionHash } from '../src/m3/session.ts';
 
@@ -39,7 +40,22 @@ function serveCampus(options: { expiry?: boolean; rejectRefresh?: boolean; netwo
     }
     if (url.href === SIAKAD + '/beranda') {
       return new Response(`<span class="username-hide-on-mobile">${credentials.nim}</span><a class="ajaxify" href="/lms">LMS</a>`
-        + (options.schedule ? `<a class="ajaxify" href="${scheduleMenu}">Jadwal Perkuliahan</a>` : ''));
+        + (options.schedule ? `<a class="ajaxify" href="${scheduleMenu}">Jadwal Perkuliahan</a>
+          <a class="ajaxify" href="${attendancePath}">Presensi</a><a class="ajaxify" href="${krsPath}">Kartu Rencana Studi (KRS)</a>` : ''));
+    }
+    if (url.href === SIAKAD + attendancePath + '/first_load/yes') return new Response('<select id="idThnSem">'
+      + '<option value="20252">2025/2026 Genap</option><option value="20261">2026/2027 Ganjil</option></select>');
+    if (url.href === SIAKAD + ATTENDANCE_DATA_PATH) {
+      const headers = new Headers(init?.headers);
+      assert.equal(headers.get('Origin'), SIAKAD);
+      assert.equal(headers.get('X-Requested-With'), 'XMLHttpRequest');
+      assert.equal(init?.method, 'POST');
+      assert.equal(String(init?.body), 'idThnSem=20261');
+      return new Response('<table><thead><tr><th>NO</th><th>MATA KULIAH</th><th>PERTEMUAN</th><th>TANGGAL</th>'
+        + '<th>ALPHA</th><th>IJIN</th><th>SAKIT</th></tr></thead><tbody><tr><td colspan="7">Tidak ada data</td></tr></tbody></table>');
+    }
+    if (url.href === SIAKAD + krsPath + '/first_load/yes') {
+      return new Response('Cetak KRS dapat dilakukan mulai tanggal 10-08-2026 sampai dengan tanggal 14-09-2026');
     }
     if (url.href === SIAKAD + scheduleMenu + '/first_load/yes') {
       assert.equal(new Headers(init?.headers).get('X-Requested-With'), 'XMLHttpRequest');
@@ -173,10 +189,11 @@ test('login yang ditolak atau dibatasi tidak membuat pemilik dan sesi web', asyn
   assert.deepEqual(calls, ['/rest/v1/rpc/birus_allow_campus_attempt', '/rest/v1/rpc/birus_allow_campus_attempt']);
 });
 
-function testWorker(options: Parameters<typeof serveCampus>[0], completed: string[] = []) {
+function testWorker(options: Parameters<typeof serveCampus>[0], completed: string[] = [], academicStatus = 200) {
   const campus = serveCampus(options);
   const saved: Record<string, unknown>[] = [];
   const schedules: unknown[] = [];
+  const academics: unknown[] = [];
   const finished: string[] = [];
   const mockDatabase: typeof fetch = async (input, init) => {
     const url = new URL(String(input));
@@ -187,12 +204,16 @@ function testWorker(options: Parameters<typeof serveCampus>[0], completed: strin
     assert.equal(args.p_token, other);
     if (url.pathname.endsWith('/birus_save_course')) saved.push(args.p_course);
     if (url.pathname.endsWith('/birus_save_schedule')) schedules.push(args.p_schedule);
+    if (url.pathname.endsWith('/birus_save_academics')) {
+      academics.push({ attendance: args.p_attendance, krs: args.p_krs });
+      if (academicStatus !== 200) return new Response(null, { status: academicStatus });
+    }
     if (url.pathname.endsWith('/birus_finish')) finished.push(args.p_state);
     return Response.json(true);
   };
   const worker = workerApi(env, mockDatabase, campus.fetchCampus);
   const run = () => worker(request({}, env.BIRUS_WORKER_SECRET));
-  return { ...campus, worker, run, saved, schedules, finished };
+  return { ...campus, worker, run, saved, schedules, academics, finished };
 }
 
 test('pekerja membaca jadwal dengan sesi SIAKAD yang sama dan tetap menyimpan tugas', async () => {
@@ -203,6 +224,14 @@ test('pekerja membaca jadwal dengan sesi SIAKAD yang sama dan tetap menyimpan tu
     { weekday: 1, starts_at: '09:00', ends_at: '11:00', code: 'MK01', title: 'Jaringan Komputer',
       lecturer: null, room: null, link: null },
   ] }]);
+  assert.deepEqual(flow.academics, [{ attendance: { term: '2026/2027 Ganjil', courses: [] },
+    krs: { term: '2026/2027 Ganjil', print_starts_on: '2026-08-10', print_ends_on: '2026-09-14' } }]);
+  assert.equal(flow.saved[0].key, 'moodle:10');
+});
+
+test('RPC akademik yang belum terpasang tidak menghentikan pembacaan dan penyimpanan tugas', async () => {
+  const flow = testWorker({ schedule: true }, [], 404);
+  assert.deepEqual(await (await flow.run()).json(), { status: 'partial' });
   assert.equal(flow.saved[0].key, 'moodle:10');
 });
 

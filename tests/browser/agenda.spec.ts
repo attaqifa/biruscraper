@@ -1,6 +1,47 @@
 import { expect, test } from '@playwright/test';
 import type { Snapshot, Task } from '../../web/app/model.ts';
 
+test('Akademik menampilkan durasi presensi, periode cetak, dan data terakhir', async ({ page }, info) => {
+  const now = '2026-11-30T01:00:00Z';
+  const term = '2026/2027 Ganjil';
+  await page.clock.setFixedTime(new Date(now));
+  const data: Snapshot = {
+    account: { connection: 'connected', sync: 'complete', last_attempt_at: now, last_complete_at: now },
+    courses: [], assignments: [], academics: {
+      attendance: { data: { term, courses: [
+        { title: 'Basis Data', unexcused: 50, excused: 0, sick: 80 },
+        { title: 'Pemrograman Web', unexcused: 30, excused: 45, sick: 0 },
+      ] }, checked_at: now, failed: false },
+      krs: { data: { term, print_starts_on: '2026-08-10', print_ends_on: '2026-09-14' }, checked_at: now, failed: false },
+    },
+  };
+  await page.route('**/api/member', route => route.fulfill({ json: data }));
+  await page.goto('/');
+  const menu = page.getByRole('navigation', { name: 'Menu utama' });
+  await menu.getByRole('button', { name: 'Akademik' }).click();
+  await expect(menu.getByRole('button', { name: 'Akademik' })).toHaveAttribute('aria-current', 'page');
+  const attendance = page.getByRole('region', { name: 'Presensi' });
+  const krs = page.getByRole('region', { name: 'Kartu Rencana Studi' });
+  await expect(attendance.getByRole('row', { name: /Basis Data/ })).toContainText('0:50');
+  await expect(attendance.getByRole('row', { name: /Total/ })).toContainText('1:20');
+  await expect(attendance.getByRole('link', { name: 'Buka presensi di SIAKAD' })).toHaveAttribute('href',
+    'https://siakad.polinema.ac.id/mahasiswa/presensi/index/gm/akademik');
+  await expect(krs.getByText('Belum dapat dikonfirmasi')).toBeVisible();
+  await expect(krs.getByText('Sudah berakhir')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  expect(await menu.evaluate(nav => nav.getBoundingClientRect().right <= document.documentElement.clientWidth - 10)).toBeTruthy();
+  await page.screenshot({ path: info.outputPath('academics.png'), fullPage: true });
+
+  data.academics!.attendance!.failed = true;
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(attendance.getByText('Pembaruan gagal.', { exact: false })).toBeVisible();
+  await expect(attendance.getByText('Basis Data')).toBeVisible();
+  data.academics!.attendance = { data: { term, courses: [] }, checked_at: now, failed: false };
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(attendance.getByText('Belum ada catatan alpa, izin, atau sakit pada semester ini.')).toBeVisible();
+  await expect(attendance.getByText('Basis Data')).toHaveCount(0);
+});
+
 test('kalender akademik memakai tanggal resmi dan menyertakan kedua semester', async ({ page }, info) => {
   await page.clock.setFixedTime(new Date('2026-11-30T01:00:00Z'));
   const data: Snapshot = { account: { connection: 'connected', sync: 'complete', last_attempt_at: null, last_complete_at: null },

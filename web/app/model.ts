@@ -1,5 +1,6 @@
 import type { WeeklySchedule } from '../../src/schedule.ts';
 import type { Quiz } from '../../src/quizzes.ts';
+import type { Attendance, Krs } from '../../src/academics.ts';
 
 export const submissionLabels = {
   submitted: 'Sudah dikumpulkan', not_submitted: 'Belum ada pengumpulan', draft: 'Draf', unknown: 'Status belum diketahui',
@@ -10,7 +11,9 @@ export type Course = { course_key: string; name: string; state: 'complete' | 'pa
   checked_at: string; last_complete_at: string | null; quiz_scan_complete?: boolean | null };
 export type Snapshot = { account: { connection: 'connected' | 'reconnect' | 'disconnected';
   sync: 'idle' | 'queued' | 'running' | 'complete' | 'partial' | 'failed'; last_complete_at: string | null; last_attempt_at: string | null };
-  courses: Course[]; assignments: Task[]; schedule?: ScheduleSnapshot | null; quizzes?: AgendaQuiz[] };
+  courses: Course[]; assignments: Task[]; schedule?: ScheduleSnapshot | null; quizzes?: AgendaQuiz[];
+  academics?: { attendance?: AcademicSnapshot<Attendance>; krs?: AcademicSnapshot<Krs> } | null };
+export type AcademicSnapshot<T> = { data: T | null; checked_at: string | null; failed: boolean };
 export type AgendaQuiz = Quiz & { course_key: string };
 export type ScheduleSnapshot = { week: WeeklySchedule | null; checked_at: string | null; failed: boolean };
 

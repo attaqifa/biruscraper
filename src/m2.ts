@@ -5,6 +5,7 @@ import { CampusAuthRequired, CampusError, CampusSession, campusErrorMessage, cam
 import type { Page } from './campus.ts';
 import { readSchedule, type WeeklySchedule } from './schedule.ts';
 import { quizFields, type Quiz } from './quizzes.ts';
+import { readAcademics, type AcademicRead } from './academics.ts';
 
 type CourseLink = { name: string } & (
   { state: 'linked'; url: URL } | { state: 'unlinked' } | { state: 'failed'; reason: string }
@@ -171,6 +172,7 @@ type SemesterProgress = {
   includeQuizzes?: boolean;
   save: (key: string, course: CourseResult) => Promise<void>;
   saveSchedule?: (schedule: WeeklySchedule | null) => Promise<void>;
+  saveAcademics?: (academic: AcademicRead) => Promise<void>;
 };
 
 export async function scanSemester(config: { nim: string; password: string }, transport: typeof fetch = fetch,
@@ -199,12 +201,19 @@ export async function scanSemester(config: { nim: string; password: string }, tr
   };
   try {
     const saveSchedule = progress?.saveSchedule;
-    const spada = await openSpada(session, config.nim, config.password, current => { stage = current; }, saveSchedule && (async home => {
+    const saveAcademics = progress?.saveAcademics;
+    const spada = await openSpada(session, config.nim, config.password, current => { stage = current; }, (saveSchedule || saveAcademics) ? async home => {
       stage = 'jadwal perkuliahan SIAKAD';
       const schedule = await readSchedule(session, home);
       signal.throwIfAborted();
-      await saveSchedule(schedule);
-    }));
+      await saveSchedule?.(schedule);
+      if (saveAcademics) {
+        stage = 'presensi dan KRS SIAKAD';
+        const academic = await readAcademics(session, home, schedule?.term ?? null);
+        signal.throwIfAborted();
+        await saveAcademics(academic);
+      }
+    } : undefined);
     stage = 'daftar kelas aktif Spada';
     const sources = discoverCourses(spada);
     const linkedAtMs = elapsed(start);

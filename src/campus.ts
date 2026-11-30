@@ -4,6 +4,7 @@ import { CookieJar } from 'tough-cookie';
 export const SIAKAD = 'https://siakad.polinema.ac.id';
 export const SPADA = 'https://slc.polinema.ac.id';
 export const MOODLE = 'https://lmsslc.polinema.ac.id';
+export const ATTENDANCE_DATA_PATH = '/mahasiswa/presensi/load_DataPresensiPerSemester/';
 const origins = new Set([SIAKAD, SPADA, MOODLE]);
 export class CampusError extends Error {}
 export class CampusAuthRequired extends CampusError {}
@@ -33,17 +34,25 @@ export class CampusSession {
     this.signal = signal;
   }
 
-  async read(target: string, loginForm?: URLSearchParams, ajaxMenu = false, requestSignal = this.signal): Promise<Page> {
+  readAttendance(semester: string, signal: AbortSignal) {
+    if (!/^20\d{2}[12]$/.test(semester)) throw new CampusError('Semester presensi tidak valid.');
+    return this.read(SIAKAD + ATTENDANCE_DATA_PATH, new URLSearchParams({ idThnSem: semester }), true, signal);
+  }
+
+  async read(target: string, postForm?: URLSearchParams, ajaxMenu = false, requestSignal = this.signal): Promise<Page> {
     let url = campusUrl(target, SIAKAD);
-    let form = loginForm;
+    let form = postForm;
     for (let redirect = 0; redirect <= 10; redirect++) {
       const headers = new Headers();
       if (ajaxMenu && url.origin === SIAKAD) headers.set('X-Requested-With', 'XMLHttpRequest');
       if (form) {
-        if (url.href !== SIAKAD + '/login') throw new CampusError('Tujuan formulir login tidak cocok.');
+        const login = url.href === SIAKAD + '/login';
+        if (!login && !(ajaxMenu && url.href === SIAKAD + ATTENDANCE_DATA_PATH)) {
+          throw new CampusError('Tujuan formulir kampus tidak cocok.');
+        }
         headers.set('X-Requested-With', 'XMLHttpRequest');
         headers.set('Origin', SIAKAD);
-        headers.set('Referer', SIAKAD + '/');
+        headers.set('Referer', SIAKAD + (login ? '/' : '/beranda'));
       }
       const cookies = await this.jar.getCookieString(url.href);
       if (cookies) headers.set('Cookie', cookies);
@@ -58,7 +67,7 @@ export class CampusSession {
         const next = response.headers.get('location');
         await response.body?.cancel();
         if (!next) throw new CampusError('Pengalihan kampus tidak menyertakan tujuan.');
-        if (form && [307, 308].includes(response.status)) throw new CampusError('Formulir login dialihkan sebelum dikonfirmasi.');
+        if (form && [307, 308].includes(response.status)) throw new CampusError('Formulir kampus dialihkan sebelum dikonfirmasi.');
         form = undefined;
         url = campusUrl(next, url.href);
         continue;

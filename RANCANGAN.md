@@ -207,6 +207,12 @@ Beranda **Hari ini** menampilkan kelas berikutnya, tugas yang perlu dikerjakan, 
 - Periksa menu akun mahasiswa dan mulai dari data yang tersedia. Tampilkan ringkasan presensi per mata kuliah dan status validasi KRS semester aktif sesuai catatan SIAKAD, dengan waktu terakhir diperiksa.
 - **Selesai jika** ringkasan cocok dengan SIAKAD, data gagal dibaca bisa dibedakan dari catatan kosong, dan uji dua akun memastikan masing-masing hanya melihat datanya sendiri.
 
+**Hasil uji SIAKAD, 30 November 2026**
+
+- Menu Presensi menyediakan rekap durasi alpa, izin, dan sakit. Pembaca memilih semester aktif dari jadwal, menjumlahkan durasi per mata kuliah, dan mencocokkan total dengan tabel SIAKAD. Akun uji menampilkan catatan untuk dua mata kuliah pada 2026/2027 Ganjil.
+- Menu KRS menampilkan periode cetak 10 Agustus–14 September 2026. Status validasi belum terlihat di akun uji. Agenda menampilkan periode cetak dan status yang belum dapat dikonfirmasi.
+- [Migrasi data akademik](supabase/migrations/20261130000300_student_academics.sql) menyimpan rekap per pemilik sesi. Jika salah satu sumber gagal dibaca, rekap terakhir dari sumber tersebut tetap tampil beserta waktu pemeriksaannya.
+
 ### 6. Tambahkan nilai dan KHS
 
 - Tampilkan nilai yang sudah terlihat di SIAKAD dan ringkasan KHS per semester. Gunakan IPS atau IPK resmi jika tercantum dan sertakan tautan ke sumber. [Pedoman layanan akademik Polinema](https://helpakademik.polinema.ac.id/download/BUKU-PEDOMAN-LAYANAN-AKADEMIK.pdf)

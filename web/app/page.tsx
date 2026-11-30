@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowRight, BookMarked, CalendarDays, ChevronLeft, Eye, EyeOff, Layers2, LockKeyhole, Settings2 } from 'lucide-react';
+import { ArrowRight, BookMarked, CalendarDays, ChevronLeft, Eye, EyeOff, GraduationCap, Layers2, LockKeyhole, Settings2 } from 'lucide-react';
 import { Agenda } from './agenda';
+import { Academics } from './academics';
 import { type Snapshot } from './model';
 
 class ApiError extends Error {
@@ -38,7 +39,7 @@ function Credentials({ link = false, busy, action }: { link?: boolean; busy: boo
     <label>NIM<input name="nim" inputMode="numeric" autoComplete="username" pattern="[0-9]{1,30}" maxLength={30} placeholder="Masukkan NIM" required/></label>
     <label>Kata sandi SIAKAD<span className="password"><input name="password" type={visible ? 'text' : 'password'} autoComplete="current-password" maxLength={256} required placeholder="Masukkan kata sandi"/>
       <button type="button" className="eye" aria-label={visible ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'} onClick={() => show(!visible)}>{visible ? <EyeOff/> : <Eye/>}</button></span></label>
-    <label className="choice"><input type="checkbox" name="consent" required={link}/><span><strong>Izinkan sinkronisasi agenda</strong><small>Simpan kredensial kampus secara terenkripsi untuk memperbarui jadwal, tugas, dan kuis.</small></span></label>
+    <label className="choice"><input type="checkbox" name="consent" required={link}/><span><strong>Izinkan sinkronisasi</strong><small>Simpan kredensial kampus secara terenkripsi untuk memperbarui agenda, presensi, dan KRS.</small></span></label>
     <button className="primary" disabled={busy}>{busy ? 'Memeriksa akun…' : link ? 'Hubungkan akun' : 'Masuk dengan SIAKAD'}<ArrowRight size={18}/></button>
   </form>;
 }
@@ -51,7 +52,7 @@ function Cover() {
 export default function Page() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [loaded, setLoaded] = useState(false);
-  const [settings, setSettings] = useState(false);
+  const [view, setView] = useState<'agenda' | 'academics' | 'settings'>('agenda');
   const [confirmDisconnect, confirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -67,7 +68,7 @@ export default function Page() {
     } catch (e) {
       if (id !== sequence.current) return;
       if (e instanceof ApiError && (e.status === 401 || e.status === 404)) {
-        setSnapshot(null); setSettings(false); confirm(false);
+        setSnapshot(null); setView('agenda'); confirm(false);
       } else setError(message(e));
     } finally { if (id === sequence.current) setLoaded(true); }
   }, []);
@@ -106,8 +107,8 @@ export default function Page() {
     setBusy(true); setError(''); ++sequence.current;
     try {
       await request('/api/member', input);
-      if (input.action === 'logout') { ++sequence.current; setSnapshot(null); setSettings(false); }
-      else { if (input.action === 'link') setSettings(false); await load(); }
+      if (input.action === 'logout') { ++sequence.current; setSnapshot(null); setView('agenda'); }
+      else { if (input.action === 'link') setView('agenda'); await load(); }
       confirm(false); setWorkerFailed(false);
       return true;
     } catch (e) {
@@ -116,23 +117,29 @@ export default function Page() {
     } finally { setBusy(false); actionLock.current = false; }
   };
   const warning = error && <div role="alert" className="warning">{error}</div>;
+  const navigate = (next: typeof view) => { setView(next); confirm(false); };
+  const disabled = busy || (working && !workerFailed);
+  const refresh = () => action({ action: 'refresh' });
   return <><a href="#main" className="skip">Langsung ke konten</a><header className="top"><div className="wrap top-inner"><Brand/>
     {snapshot && <nav aria-label="Menu utama">
-      <button aria-current={!settings ? 'page' : undefined} onClick={() => { setSettings(false); confirm(false); }}><CalendarDays/>Agenda</button>
-      <button aria-current={settings ? 'page' : undefined} onClick={() => setSettings(true)}><Settings2/>Akun</button></nav>}
+      <button aria-current={view === 'agenda' ? 'page' : undefined} onClick={() => navigate('agenda')}><CalendarDays aria-hidden="true"/>Agenda</button>
+      <button aria-current={view === 'academics' ? 'page' : undefined} onClick={() => navigate('academics')}><GraduationCap aria-hidden="true"/>Akademik</button>
+      <button aria-current={view === 'settings' ? 'page' : undefined} onClick={() => navigate('settings')}><Settings2 aria-hidden="true"/>Akun</button></nav>}
     {!snapshot && <span className="header-note"><BookMarked size={16}/> LMS Polinema</span>}</div></header>
     <main id="main" className="wrap">
       {!loaded ? <p role="status" className="loading">Memeriksa sesi…</p> : !snapshot ?
         <section className="login"><Cover/><div className="login-form"><LockKeyhole className="title-icon"/><h1>Masuk ke agenda</h1><p>Gunakan akun SIAKAD Polinema milikmu.</p>
           {warning}<Credentials busy={busy} action={action}/></div></section> :
-        settings ? <section className="settings"><button className="back" onClick={() => setSettings(false)}><ChevronLeft/>Agenda</button>
+        view === 'settings' ? <section className="settings"><button className="back" onClick={() => navigate('agenda')}><ChevronLeft/>Agenda</button>
           <h1>Pengaturan akun</h1>{warning}<section><Layers2 className="title-icon"/><h2>Koneksi SIAKAD</h2>
-          {snapshot.account.connection === 'connected' ? <><p>Kredensial tersimpan secara terenkripsi untuk memperbarui jadwal, tugas, dan kuis.</p>
-            {confirmDisconnect ? <div className="confirm"><strong>Putuskan koneksi SIAKAD?</strong><p>Kredensial tersimpan akan dihapus dan pembaruan dihentikan. Data agenda terakhir tetap bisa dibaca.</p><button className="danger" disabled={busy} onClick={() => action({ action: 'disconnect' })}>Ya, putuskan koneksi</button> <button onClick={() => confirm(false)}>Batal</button></div> :
+          {snapshot.account.connection === 'connected' ? <><p>Kredensial tersimpan secara terenkripsi untuk memperbarui agenda, presensi, dan KRS.</p>
+            {confirmDisconnect ? <div className="confirm"><strong>Putuskan koneksi SIAKAD?</strong><p>Kredensial tersimpan akan dihapus dan pembaruan dihentikan. Data terakhir tetap bisa dibaca.</p><button className="danger" disabled={busy} onClick={() => action({ action: 'disconnect' })}>Ya, putuskan koneksi</button> <button onClick={() => confirm(false)}>Batal</button></div> :
               <button onClick={() => confirm(true)}>Putuskan koneksi</button>}</> :
-            <><p>{snapshot.account.connection === 'reconnect' ? 'SIAKAD meminta verifikasi ulang. Masukkan akun yang sama untuk melanjutkan.' : 'Hubungkan akun untuk mulai memperbarui jadwal, tugas, dan kuis.'}</p>
+            <><p>{snapshot.account.connection === 'reconnect' ? 'SIAKAD meminta verifikasi ulang. Masukkan akun yang sama untuk melanjutkan.' : 'Hubungkan akun untuk memperbarui agenda, presensi, dan KRS.'}</p>
               <Credentials link busy={busy} action={action}/></>}</section>
           <section><h2>Sesi perangkat</h2><p>Keluar mengakhiri sesi Biruscraper di perangkat ini.</p><button disabled={busy} onClick={() => action({ action: 'logout' })}>Keluar</button></section></section> :
-        <>{warning}<Agenda data={snapshot} openSettings={() => setSettings(true)} refresh={() => action({ action: 'refresh' })} disabled={busy || (working && !workerFailed)} retry={workerFailed}/></>}
+        <>{warning}{view === 'academics'
+          ? <Academics snapshot={snapshot} openSettings={() => navigate('settings')} refresh={refresh} disabled={disabled} retry={workerFailed}/>
+          : <Agenda data={snapshot} openSettings={() => navigate('settings')} refresh={refresh} disabled={disabled} retry={workerFailed}/>}</>}
     </main></>;
 }

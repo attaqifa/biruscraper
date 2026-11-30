@@ -1,0 +1,87 @@
+import { ArrowUpRight, RefreshCw } from 'lucide-react';
+import type { CourseAttendance } from '../../src/academics.ts';
+import { stamp, wibDate, type AcademicSnapshot, type Snapshot } from './model';
+
+const columns = [['unexcused', 'Alpa'], ['excused', 'Izin'], ['sick', 'Sakit']] as const;
+const date = new Intl.DateTimeFormat('id-ID', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
+const duration = (minutes: number) => Math.floor(minutes / 60) + ':' + String(minutes % 60).padStart(2, '0');
+const campus = 'https://siakad.polinema.ac.id/mahasiswa/';
+
+function AttendanceTable({ courses }: { courses: CourseAttendance[] }) {
+  return <table className="attendance-table">
+    <caption>Durasi alpa, izin, dan sakit dalam format jam dan menit (HH:MM).</caption>
+    <thead><tr><th scope="col">Mata kuliah</th>{columns.map(([key, label]) => <th key={key} scope="col">{label}</th>)}</tr></thead>
+    <tbody>{courses.map(course => <tr key={course.title}>
+      <th scope="row">{course.title}</th>
+      {columns.map(([key]) => <td key={key}>{duration(course[key])}</td>)}
+    </tr>)}</tbody>
+    <tfoot><tr><th scope="row">Total</th>
+      {columns.map(([key]) => <td key={key}>{duration(courses.reduce((sum, course) => sum + course[key], 0))}</td>)}
+    </tr></tfoot>
+  </table>;
+}
+
+function ReadStatus({ result, connected, working }: {
+  result?: AcademicSnapshot<unknown>; connected: boolean; working: boolean;
+}) {
+  if (result?.checked_at) return <p className="academic-checked">
+    {result.failed ? 'Pembaruan gagal. Data terakhir diperiksa ' : 'Terakhir diperiksa '}{stamp(result.checked_at)}.
+  </p>;
+  if (working) return <p>Sedang mengambil data dari SIAKAD.</p>;
+  if (result?.failed) return <p>Data belum berhasil dibaca. Periksa langsung di SIAKAD.</p>;
+  return <p>{connected ? 'Perbarui untuk mengambil data dari SIAKAD.' : 'Aktifkan sinkronisasi untuk mengambil data.'}</p>;
+}
+
+export function Academics({ snapshot, disabled, retry, openSettings, refresh }: {
+  snapshot: Snapshot; disabled: boolean; retry: boolean; openSettings: () => void; refresh: () => void;
+}) {
+  const attendance = snapshot.academics?.attendance;
+  const krs = snapshot.academics?.krs;
+  const connected = snapshot.account.connection === 'connected';
+  const working = snapshot.account.sync === 'running' || snapshot.account.sync === 'queued';
+  const today = wibDate(Date.now());
+  const printStatus = krs?.data && (today < krs.data.print_starts_on ? 'Belum dibuka'
+    : today > krs.data.print_ends_on ? 'Sudah berakhir' : 'Sedang dibuka');
+  const term = snapshot.schedule?.week?.term ?? attendance?.data?.term ?? krs?.data?.term;
+
+  return <div className="agenda academics">
+    <div className="page-heading">
+      <div><h1>Akademik</h1><p>{term ?? 'Presensi dan KRS dari SIAKAD'}</p></div>
+      <button className="primary" onClick={connected ? refresh : openSettings} disabled={disabled && connected}>
+        <RefreshCw size={16} aria-hidden="true"/>
+        {connected ? retry ? 'Coba perbarui lagi' : working ? 'Memperbarui…' : 'Perbarui sekarang'
+          : snapshot.account.connection === 'reconnect' ? 'Hubungkan kembali' : 'Aktifkan sinkronisasi'}
+      </button>
+    </div>
+    {(working || snapshot.account.sync === 'failed') && <p role="status" className="notice">
+      {working ? 'Pembaruan sedang berjalan.' : 'Pembaruan terhenti. Coba perbarui lagi.'}
+    </p>}
+    <div className="academics-grid">
+      <section className="attendance" aria-labelledby="attendance-heading">
+        <h2 id="attendance-heading">Presensi</h2>
+        {attendance?.data && <>
+          {attendance.data.term !== term && <p>{attendance.data.term}</p>}
+          {attendance.data.courses.length ? <AttendanceTable courses={attendance.data.courses}/>
+            : <p>Belum ada catatan alpa, izin, atau sakit pada semester ini.</p>}
+        </>}
+        <ReadStatus result={attendance} connected={connected} working={working}/>
+        <a className="academic-source" href={campus + 'presensi/index/gm/akademik'} target="_blank" rel="noreferrer">
+          Buka presensi di SIAKAD <ArrowUpRight size={15} aria-hidden="true"/>
+        </a>
+      </section>
+      <section className="academic-krs" aria-labelledby="krs-heading">
+        <h2 id="krs-heading">Kartu Rencana Studi</h2>
+        {krs?.data?.term && krs.data.term !== term && <p>{krs.data.term}</p>}
+        {krs?.data && <dl>
+          <div><dt>Status validasi</dt><dd>Belum dapat dikonfirmasi</dd></div>
+          <div><dt>Periode cetak</dt><dd>{date.formatRange(new Date(krs.data.print_starts_on), new Date(krs.data.print_ends_on))}
+            <small>{printStatus}</small></dd></div>
+        </dl>}
+        <ReadStatus result={krs} connected={connected} working={working}/>
+        <a className="academic-source" href={campus + 'krs/index/gm/akademik'} target="_blank" rel="noreferrer">
+          Buka KRS di SIAKAD <ArrowUpRight size={15} aria-hidden="true"/>
+        </a>
+      </section>
+    </div>
+  </div>;
+}

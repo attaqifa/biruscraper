@@ -25,6 +25,7 @@ export async function runClaim(env: NodeJS.ProcessEnv, store: ReturnType<typeof 
   const lease = { p_user: job.user_id, p_token: job.token };
   const revoked = new AbortController();
   let checking = false;
+  let academicsWriteFailed = false;
   const heartbeat = setInterval(async () => {
     if (checking || revoked.signal.aborted) return;
     checking = true;
@@ -50,6 +51,19 @@ export async function runClaim(env: NodeJS.ProcessEnv, store: ReturnType<typeof 
           throw new Error('Lease lost');
         }
       },
+      async saveAcademics({ attendance, krs }) {
+        let saved;
+        try {
+          saved = await store.rpc<boolean>('save_academics', { ...lease, p_attendance: attendance, p_krs: krs });
+        } catch {
+          academicsWriteFailed = true;
+          return;
+        }
+        if (!saved) {
+          revoked.abort();
+          throw new Error('Lease lost');
+        }
+      },
       async save(key, course) {
         if (!await store.rpc<boolean>('save_course', { ...lease, p_course: coursePayload(key, course) })) {
           revoked.abort();
@@ -58,7 +72,8 @@ export async function runClaim(env: NodeJS.ProcessEnv, store: ReturnType<typeof 
       },
     });
     if (revoked.signal.aborted) return 'interrupted';
-    const state = result.state === 'failed' && result.reauthenticationRequired ? 'reconnect' : result.state;
+    const state = result.state === 'failed' && result.reauthenticationRequired ? 'reconnect'
+      : result.state === 'complete' && academicsWriteFailed ? 'partial' : result.state;
     return await store.rpc<boolean>('finish', { ...lease, p_state: state }) ? state : 'interrupted';
   } finally {
     clearInterval(heartbeat);
