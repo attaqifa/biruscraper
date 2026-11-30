@@ -12,7 +12,8 @@ function coursePayload(key: string, course: CourseResult) {
   const assignments = 'assignments' in course ? course.assignments.map(task => ({ id: task.id, title: task.title,
     submission: task.submission, status_text: task.statusText, grading_text: task.gradingText,
     due_text: task.dueText, due_at: task.dueAt ?? null, checked_at: task.checkedAt })) : [];
-  return { key, name: course.name, state: course.state, listed: 'activityIds' in course ? course.activityIds : [], assignments };
+  return { key, name: course.name, state: course.state, listed: 'activityIds' in course ? course.activityIds : [], assignments,
+    ...('quizzes' in course && { quizzes: course.quizzes }) };
 }
 
 const hash = (value: string) => createHash('sha256').update(value).digest();
@@ -42,6 +43,7 @@ export async function runClaim(env: NodeJS.ProcessEnv, store: ReturnType<typeof 
     const result = await scanSemester(credentials, campus, signal, {
       completedCourses: new Set(job.completed_courses),
       verifyDates: true,
+      includeQuizzes: true,
       async saveSchedule(schedule) {
         if (!await store.rpc<boolean>('save_schedule', { ...lease, p_schedule: schedule })) {
           revoked.abort();

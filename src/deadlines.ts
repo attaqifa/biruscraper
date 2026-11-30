@@ -19,13 +19,12 @@ export function candidateTime(raw: string) {
 
 export function calendarReader(read: (url: string) => Promise<Page>) {
   const days = new Map<string, Map<string, Set<number>>>();
-  return async (id: string, raw: string | null) => {
+  return async (id: string, raw: string | null, activity: 'assign' | 'quiz' = 'assign') => {
     const candidate = raw && candidateTime(raw);
     if (!candidate) return null;
     let events = days.get(candidate.day);
     if (!events) {
       events = new Map();
-      days.set(candidate.day, events);
       const noon = Date.parse(candidate.day + 'T12:00:00+07:00') / 1000;
       const page = await read(MOODLE + '/calendar/view.php?view=day&time=' + noon);
       if (page.url.origin !== MOODLE || page.url.pathname !== '/calendar/view.php') return null;
@@ -33,7 +32,11 @@ export function calendarReader(read: (url: string) => Promise<Page>) {
       for (const event of $('[data-event-id]').toArray()) {
         const links = $(event).find('a[href]').toArray().map(el => URL.parse($(el).attr('href')!, page.url))
           .filter(url => url?.origin === MOODLE);
-        const ids = new Set(links.filter(url => url?.pathname === '/mod/assign/view.php').map(url => url!.searchParams.get('id')));
+        const ids = new Set(links.flatMap(url => {
+          const kind = url?.pathname.match(/^\/mod\/(assign|quiz)\/view\.php$/)?.[1];
+          const id = url?.searchParams.get('id');
+          return kind && id ? [kind + ':' + id] : [];
+        }));
         if (ids.size !== 1) continue;
         const [task] = ids;
         if (!task) continue;
@@ -43,7 +46,8 @@ export function calendarReader(read: (url: string) => Promise<Page>) {
         }
         events.set(task, times);
       }
+      days.set(candidate.day, events);
     }
-    return events.get(id)?.has(candidate.seconds) ? new Date(candidate.seconds * 1000).toISOString() : null;
+    return events.get(activity + ':' + id)?.has(candidate.seconds) ? new Date(candidate.seconds * 1000).toISOString() : null;
   };
 }

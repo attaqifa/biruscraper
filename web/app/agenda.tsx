@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { ArrowUpRight, BookOpen, CalendarDays, Check, ChevronDown, CircleAlert, Clock3, ListFilter, RefreshCw, Search } from 'lucide-react';
 import { group, groups, stamp, submissionLabels, type Snapshot, type Task } from './model';
 import { WeeklySchedule } from './weekly-schedule';
+import { QuizAgenda } from './quiz-agenda';
 
 const states = { complete: 'Sudah diperiksa', partial: 'Terbaca sebagian', failed: 'Belum berhasil diperiksa', unlinked: 'LMS belum tertaut' };
 const syncLabels = { idle: 'Menunggu pembaruan pertama', queued: 'Menunggu giliran', running: 'Sedang membaca kelas', complete: 'Pembaruan selesai', partial: 'Sebagian data tertunda', failed: 'Pembaruan terhenti' };
@@ -45,9 +46,11 @@ export function Agenda({ data, openSettings, refresh, disabled, retry }: { data:
     <div className="page-heading"><div><h1>Agenda saya</h1><p>{account.last_complete_at ? 'Pembaruan tugas terakhir ' + stamp(account.last_complete_at) : 'Belum ada pembaruan tugas lengkap.'}</p></div>
       <button className="primary" disabled={disabled && connected} onClick={connected ? refresh : openSettings}>{connected ? <RefreshCw size={16}/> : <BookOpen size={16}/>}
         {connected ? retry ? 'Coba perbarui lagi' : working ? 'Memperbarui…' : 'Perbarui sekarang' : account.connection === 'reconnect' ? 'Hubungkan kembali' : 'Aktifkan sinkronisasi'}</button></div>
-    {(working || account.sync === 'partial' || account.sync === 'failed' || account.connection === 'reconnect') && <div role="status" className="notice"><Clock3 size={17}/><span>{syncLabels[account.sync]}. {working && completed > 0 && completed + ' kelas selesai diperiksa.'} {account.sync === 'partial' && 'Periksa rincian per mata kuliah.'} {account.connection === 'reconnect' && 'Hubungkan kembali akun SIAKAD.'}</span></div>}
+    {(working || account.sync === 'partial' || account.sync === 'failed' || account.connection === 'reconnect') && <div role="status" className="notice"><Clock3 size={17}/><span>{syncLabels[account.sync]}. {working && completed > 0 && completed + ' kelas selesai diperiksa.'} {account.sync === 'partial' && 'Periksa rincian di agenda.'} {account.connection === 'reconnect' && 'Hubungkan kembali akun SIAKAD.'}</span></div>}
     <WeeklySchedule schedule={data.schedule} now={now} connected={connected} working={working}/>
-    <div className="workspace"><section className="list-pane" aria-label="Daftar tugas"><div className="tabs">
+    <div className="workspace"><div className="list-pane">
+      <QuizAgenda quizzes={data.quizzes} courses={data.courses} connected={connected} working={working} now={now}/>
+      <section aria-label="Daftar tugas"><div className="tabs">
       <button aria-pressed={!all} onClick={() => setAll(false)}>Perlu dicek</button><button aria-pressed={all} onClick={() => setAll(true)}>Semua tugas {started && <span>{data.assignments.length}</span>}</button></div>
       {all && <div className="filters"><label className="search"><Search size={17}/><input aria-label="Cari judul tugas" value={query} onChange={e => search(e.target.value)} placeholder="Cari judul tugas"/></label>
         <select aria-label="Filter status pengumpulan" value={status} onChange={e => filterStatus(e.target.value)}><option value="">Semua status</option>{Object.entries(submissionLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>}
@@ -62,7 +65,7 @@ export function Agenda({ data, openSettings, refresh, disabled, retry }: { data:
       }) : <div className="empty"><BookOpen/><h2>{!started ? 'Menunggu data tugas' : all ? 'Tidak ada tugas yang cocok' : 'Tidak ada tugas yang perlu dicek pada data ini'}</h2>
         <p>{!connected && !started ? 'Aktifkan sinkronisasi untuk membaca tugas pertama dari Moodle.' : !started ? 'Daftar muncul setelah kelas berhasil diperiksa.' : all ? 'Coba ubah pencarian atau filter mata kuliah.' : 'Buka semua tugas untuk memeriksa status pengumpulan lainnya.'}</p>
         {started && <button onClick={() => { reset(); setAll(true); }}>{all ? 'Reset filter' : 'Lihat semua tugas'}</button>}</div>}
-    </section><aside><div className="aside-heading"><BookOpen/><h2>Mata kuliah</h2></div>
+    </section></div><aside><div className="aside-heading"><BookOpen/><h2>Mata kuliah</h2></div>
       {data.courses.length ? <><button className="course-filter" aria-pressed={!course} onClick={() => filterCourse('')}><ListFilter size={16}/>Semua mata kuliah</button>
       <ul className="courses">{data.courses.map(c => <li key={c.course_key}><button aria-pressed={course === c.course_key} onClick={() => filterCourse(c.course_key)}>
         <strong>{c.name}</strong><small>{states[c.state]}</small>{c.state !== 'complete' && c.last_complete_at && <small>Terakhir lengkap {stamp(c.last_complete_at)}</small>}</button></li>)}</ul></> :

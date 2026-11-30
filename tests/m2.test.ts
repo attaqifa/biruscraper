@@ -8,6 +8,7 @@ const card = (name: string, image: string) =>
   `<div><div class="gallery_grid_item">${image}<span class="gallery_image_title">${name}</span></div></div>`;
 const classCard = (id: number) => card(`Kelas ${id}`, `<a href="${MOODLE}/course/view.php?id=${id}"><img></a>`);
 const assignment = (id: number) => `<a href="/mod/assign/view.php?id=${id}">Tugas</a>`;
+const quiz = (id: number) => `<a href="/mod/quiz/view.php?id=${id}">Kuis</a>`;
 const moodleCourse = (id: number, content = '') => `<body id="page-course-view-topics" class="course-${id}">
   <main id="region-main"><div class="course-content"><li class="section" id="section-0">${content}</li></div></main></body>`;
 const moodleDetail = (status: string, extra = '') => `<body class="course-10"><main id="region-main"><h2>Tugas contoh</h2>
@@ -27,7 +28,7 @@ function mockCampus(gallery: string, coursePages: Record<string, string>, detail
     const id = url.searchParams.get('id') ?? '';
     requests.push(url.pathname + ':' + id);
     if (url.pathname === '/course/view.php' && id in coursePages) return new Response(coursePages[id]);
-    if (url.pathname === '/mod/assign/view.php' && id in details) return new Response(details[id]);
+    if (['/mod/assign/view.php', '/mod/quiz/view.php'].includes(url.pathname) && id in details) return new Response(details[id]);
     return new Response(null, { status: 404 });
   };
   return transport;
@@ -79,4 +80,27 @@ test('M2 tidak menyatakan nol kelas ketika galeri tidak dikenali', async () => {
   const result = await scanSemester(account, mockCampus('<form>Login</form>', {}, {}));
   assert.equal(result.state, 'failed');
   assert.equal(result.stage, 'daftar kelas aktif Spada');
+});
+
+test('kuis dibaca sekali per kelas dan kegagalan kuis tetap menyimpan tugas', async () => {
+  const gallery = `<div id="galleryGrid">${classCard(10)}</div>`;
+  const pages = { '10': moodleCourse(10, assignment(40) + quiz(50) + quiz(50) + quiz(51)) };
+  const details = { '40': moodleDetail('No attempt'), '50': `<body id="page-mod-quiz-view" class="course-10">
+    <div id="page-header"><h1>Kuis logika</h1></div><main id="region-main">
+    <form action="/mod/quiz/startattempt.php"></form></main></body>` };
+  const requests: string[] = [];
+  const saved: string[] = [];
+  const result = await scanSemester(account, mockCampus(gallery, pages, details, requests), undefined, {
+    completedCourses: new Set(), includeQuizzes: true, async save(key) { saved.push(key); },
+  });
+  assert.equal(result.state, 'partial');
+  assert.ok('courses' in result);
+  const [course] = result.courses;
+  assert.ok('assignments' in course);
+  assert.equal(course.state, 'complete');
+  assert.equal(course.assignments[0].id, '40');
+  assert.equal(course.quizzes?.complete, false);
+  assert.equal(course.quizzes?.items[0].attempt, 'not_submitted');
+  assert.equal(requests.filter(request => request === '/mod/quiz/view.php:50').length, 1);
+  assert.deepEqual(saved, ['moodle:10']);
 });

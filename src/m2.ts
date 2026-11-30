@@ -4,6 +4,7 @@ import { calendarReader } from './deadlines.ts';
 import { CampusAuthRequired, CampusError, CampusSession, campusErrorMessage, campusUrl, compact, MOODLE, openSpada, SPADA } from './campus.ts';
 import type { Page } from './campus.ts';
 import { readSchedule, type WeeklySchedule } from './schedule.ts';
+import { quizFields, type Quiz } from './quizzes.ts';
 
 type CourseLink = { name: string } & (
   { state: 'linked'; url: URL } | { state: 'unlinked' } | { state: 'failed'; reason: string }
@@ -14,7 +15,8 @@ type Submission = 'submitted' | 'not_submitted' | 'draft' | 'unknown';
 export type CourseResult = { name: string; durationMs: number } & (
   { state: 'unlinked' } | { state: 'failed'; reason: string } |
   { state: 'complete' | 'partial'; courseId: string; linkCount: number; activityIds: string[];
-    assignments: Assignment[]; failures: { id: string; reason: string }[] }
+    assignments: Assignment[]; failures: { id: string; reason: string }[];
+    quizzes?: { complete: boolean; items: Quiz[] } }
 );
 type ScanResult = { durationMs: number } & (
   { state: 'failed'; stage: string; reason: string; reauthenticationRequired?: true } | { state: 'complete' | 'partial';
@@ -29,7 +31,7 @@ class CampusSessionExpired extends CampusError {}
 function checkMoodleLogin(page: Page) {
   if (page.url.origin !== MOODLE) return;
   if (page.url.pathname === '/login/index.php' || load(page.body)('body#page-login-index, form#login input[name=username]').length) {
-    throw new CampusSessionExpired('Sesi Moodle berakhir saat membaca tugas.');
+    throw new CampusSessionExpired('Sesi Moodle berakhir saat membaca agenda.');
   }
 }
 
@@ -68,6 +70,7 @@ function courseIndex(page: Page, expectedId: string | null) {
     throw new CampusError('Daftar aktivitas lengkap kelas Moodle tidak dapat dikonfirmasi.');
   }
   const ids = new Set<string>();
+  const quizIds = new Set<string>();
   let linkCount = 0;
   for (const link of content.find('a[href]').toArray()) {
     const url = URL.parse($(link).attr('href')!, page.url);
@@ -76,13 +79,18 @@ function courseIndex(page: Page, expectedId: string | null) {
       && url.searchParams.get('id') === courseId && url.searchParams.has('section'))) {
       throw new CampusError('Kelas memuat bagian terpisah yang cakupannya belum dapat dikonfirmasi.');
     }
+    if (url.pathname === '/mod/quiz/view.php') {
+      const id = url.searchParams.get('id');
+      if (isId(id)) quizIds.add(id);
+      continue;
+    }
     if (url.pathname !== '/mod/assign/view.php') continue;
     const id = url.searchParams.get('id');
     if (!isId(id)) throw new CampusError('Satu tautan tugas tidak mencantumkan ID Moodle yang valid.');
     linkCount++;
     ids.add(id);
   }
-  return { courseId, linkCount, activityIds: [...ids] };
+  return { courseId, linkCount, activityIds: [...ids], quizIds };
 }
 
 function submissionStatus(label: string): Submission {
@@ -99,7 +107,8 @@ function submissionStatus(label: string): Submission {
   }
 }
 
-async function scanCourse(read: (url: string) => Promise<Page>, course: CourseLink, signal: AbortSignal): Promise<CourseResult> {
+async function scanCourse(read: (url: string) => Promise<Page>, course: CourseLink, signal: AbortSignal,
+  readQuizzes?: ReturnType<typeof calendarReader>): Promise<CourseResult> {
   const { name, state } = course;
   if (state === 'unlinked') return { name, state, durationMs: 0 };
   if (state === 'failed') return { name, state, durationMs: 0, reason: course.reason };
@@ -107,7 +116,7 @@ async function scanCourse(read: (url: string) => Promise<Page>, course: CourseLi
   try {
     signal.throwIfAborted();
     const expectedId = course.url.origin === MOODLE ? course.url.searchParams.get('id') : null;
-    const index = courseIndex(await read(course.url.href), expectedId);
+    const { quizIds, ...index } = courseIndex(await read(course.url.href), expectedId);
     const assignments: Assignment[] = [];
     const failures: { id: string; reason: string }[] = [];
     for (const id of index.activityIds) {
@@ -125,8 +134,31 @@ async function scanCourse(read: (url: string) => Promise<Page>, course: CourseLi
         failures.push({ id, reason: campusErrorMessage(error) });
       }
     }
+    const quizzes = readQuizzes && { complete: true, items: [] as Quiz[] };
+    if (quizzes && readQuizzes) {
+      for (const id of quizIds) {
+        let quiz: Quiz;
+        try {
+          signal.throwIfAborted();
+          quiz = quizFields(await read(`${MOODLE}/mod/quiz/view.php?id=${id}`), id, index.courseId);
+        } catch (error) {
+          signal.throwIfAborted();
+          if (error instanceof CampusAuthRequired || error instanceof CampusSessionExpired) throw error;
+          quizzes.complete = false;
+          continue;
+        }
+        for (const [text, date] of [['opens_text', 'opens_at'], ['closes_text', 'closes_at']] as const) {
+          try { quiz[date] = await readQuizzes(id, quiz[text], 'quiz'); }
+          catch (error) {
+            signal.throwIfAborted();
+            if (error instanceof CampusAuthRequired || error instanceof CampusSessionExpired) throw error;
+          }
+        }
+        quizzes.items.push(quiz);
+      }
+    }
     return { name, state: failures.length || assignments.some(task => task.submission === 'unknown') ? 'partial' : 'complete',
-      ...index, assignments, failures, durationMs: elapsed(start) };
+      ...index, assignments, failures, ...(quizzes && { quizzes }), durationMs: elapsed(start) };
   } catch (error) {
     if (error instanceof CampusAuthRequired || error instanceof CampusSessionExpired) throw error;
     return { name, state: 'failed', reason: campusErrorMessage(error), durationMs: elapsed(start) };
@@ -136,6 +168,7 @@ async function scanCourse(read: (url: string) => Promise<Page>, course: CourseLi
 type SemesterProgress = {
   completedCourses: ReadonlySet<string>;
   verifyDates?: boolean;
+  includeQuizzes?: boolean;
   save: (key: string, course: CourseResult) => Promise<void>;
   saveSchedule?: (schedule: WeeklySchedule | null) => Promise<void>;
 };
@@ -178,12 +211,12 @@ export async function scanSemester(config: { nim: string; password: string }, tr
     const courses: CourseResult[] = [];
     const verifyDate = calendarReader(read);
     for (const course of sources) {
-      stage = 'kelas dan tugas Moodle';
+      stage = 'kelas dan aktivitas Moodle';
       if (progress) signal.throwIfAborted();
       const directId = course.state === 'linked' && course.url.origin === MOODLE ? course.url.searchParams.get('id') : null;
       if (directId && progress?.completedCourses.has(`moodle:${directId}`)) continue;
       currentCourse = course.state === 'linked' ? course.url.href : null;
-      const result = await scanCourse(read, course, signal);
+      const result = await scanCourse(read, course, signal, progress?.includeQuizzes ? verifyDate : undefined);
       if (progress?.verifyDates && 'assignments' in result) {
         for (const task of result.assignments) {
           try { task.dueAt = await verifyDate(task.id, task.dueText); }
@@ -199,7 +232,8 @@ export async function scanSemester(config: { nim: string; password: string }, tr
       await progress?.save(key, result);
       courses.push(result);
     }
-    const state = courses.some(course => course.state === 'failed' || course.state === 'partial') ? 'partial' : 'complete';
+    const state = courses.some(course => course.state === 'failed' || course.state === 'partial'
+      || ('quizzes' in course && course.quizzes?.complete === false)) ? 'partial' : 'complete';
     return { state, linkedAtMs, courses, durationMs: elapsed(start) };
   } catch (error) {
     return { state: 'failed', stage, reason: campusErrorMessage(error), durationMs: elapsed(start),

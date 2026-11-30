@@ -15,6 +15,7 @@ test('tanggal mengikuti kalender tugas yang sama, termasuk tengah malam WIB', as
       '<a href="' + MOODLE + '/calendar/view.php?view=day&time=' + epoch + '">Hari</a></div>' };
   });
   assert.equal(await lookup('4', raw), iso);
+  assert.equal(await lookup('4', raw, 'quiz'), null);
   assert.equal(await lookup('5', raw), null);
   assert.equal(await lookup('4', 'Tuesday, 1 December 2026, 12:06 AM'), null);
   assert.equal(reads, 1);

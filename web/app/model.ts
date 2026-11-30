@@ -1,4 +1,5 @@
 import type { WeeklySchedule } from '../../src/schedule.ts';
+import type { Quiz } from '../../src/quizzes.ts';
 
 export const submissionLabels = {
   submitted: 'Sudah dikumpulkan', not_submitted: 'Belum ada pengumpulan', draft: 'Draf', unknown: 'Status belum diketahui',
@@ -6,10 +7,11 @@ export const submissionLabels = {
 export type Task = { id: string; course_key: string; title: string; submission: keyof typeof submissionLabels;
   grading_text: string | null; due_text: string | null; due_at?: string | null; checked_at: string };
 export type Course = { course_key: string; name: string; state: 'complete' | 'partial' | 'failed' | 'unlinked';
-  checked_at: string; last_complete_at: string | null };
+  checked_at: string; last_complete_at: string | null; quiz_scan_complete?: boolean | null };
 export type Snapshot = { account: { connection: 'connected' | 'reconnect' | 'disconnected';
   sync: 'idle' | 'queued' | 'running' | 'complete' | 'partial' | 'failed'; last_complete_at: string | null; last_attempt_at: string | null };
-  courses: Course[]; assignments: Task[]; schedule?: ScheduleSnapshot | null };
+  courses: Course[]; assignments: Task[]; schedule?: ScheduleSnapshot | null; quizzes?: AgendaQuiz[] };
+export type AgendaQuiz = Quiz & { course_key: string };
 export type ScheduleSnapshot = { week: WeeklySchedule | null; checked_at: string | null; failed: boolean };
 
 const clock = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });

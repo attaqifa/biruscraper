@@ -185,6 +185,12 @@ Beranda **Hari ini** menampilkan kelas berikutnya, tugas yang perlu dikerjakan, 
 - Tampilkan jam buka dan tutup, tautan ke kuis, serta status pengerjaan yang tersedia untuk akun tersebut. Kuis yang belum bisa diakses menampilkan jam buka jika tercantum. Status yang belum terbaca tampil sebagai **Status belum diketahui**. [Pengaturan waktu kuis Moodle](https://docs.moodle.org/502/en/Quiz_settings)
 - **Selesai jika** agenda menampilkan tugas dan kuis bersama, waktu tutup cocok dalam WIB, dan kuis yang belum buka, sedang buka, serta sudah dikerjakan tampil sesuai sumber. Gunakan data sintetis untuk keadaan yang belum muncul di akun uji.
 
+**Hasil uji baca Moodle, 30 November 2026**
+
+- Empat kuis ditemukan pada akun uji. Semua waktu tutup cocok dengan kalender Moodle dalam WIB. Tiga kuis memiliki percobaan yang sudah selesai dan satu tidak menampilkan status percobaan.
+- Keempat kuis sudah tutup. Status belum dibuka, sedang dibuka, dan waktu yang belum terverifikasi menggunakan contoh sintetis dalam uji lokal.
+- [Migrasi kuis](supabase/migrations/20261130000200_moodle_quizzes.sql) menyimpan metadata kuis per pemilik sesi. Agenda menampilkan kuis aktif dan yang akan dibuka, serta menyediakan riwayat kuis tertutup.
+
 ### 4. Tambahkan kalender akademik
 
 - Ambil periode UTS/UAS, libur, dan tenggat daftar ulang dari kalender resmi semester aktif. Tampilkan periode ujian di kalender, lalu gunakan rincian jam dan ruang dari jadwal kelas ketika tersedia. [Kalender akademik JTI](https://jti.polinema.ac.id/kalender-akademik/)

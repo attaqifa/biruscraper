@@ -72,6 +72,16 @@ a{color:var(--blue);text-underline-offset:3px}
 .task{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(125px,.85fr) minmax(135px,.9fr);gap:16px;border-bottom:1px solid var(--line);padding:17px 0;align-items:start;font-size:.9rem;overflow-wrap:anywhere}
 .task-title{color:var(--ink);text-decoration:none;font-weight:680;font-size:1.01rem;line-height:1.35}.task-title svg{margin-left:4px;color:var(--blue);vertical-align:middle}.task-title:hover{text-decoration:underline;color:var(--blue)}
 .task small{font-size:.8rem}.deadline{line-height:1.5}.status{display:inline-flex;align-items:center;font-size:.77rem;line-height:1.4;gap:2px;padding:3px 7px;border-radius:5px;background:#e9edef;color:#384b57;font-weight:640}
+.quiz-agenda{margin-bottom:24px}
+.quiz-agenda h2{margin-bottom:6px}
+.quiz-note{font-size:.9rem}
+.quiz-times>div+div{margin-top:3px}
+.quiz-times strong{font-weight:650}
+.quiz-open{background:var(--soft);color:var(--blue-dark)}
+.quiz-history summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;color:var(--blue);font-size:.88rem;font-weight:650;list-style:none}
+.quiz-history summary::-webkit-details-marker{display:none}
+.quiz-history[open] summary svg{transform:rotate(180deg)}
+.quiz-history .rows{border-top:1px solid var(--line)}
 .submitted{background:#e0f0e6;color:#295c3f}.draft{background:#fff0cc;color:#745015}
 .task-more{margin-top:5px;font-size:.8rem}.task-more summary{color:var(--muted);padding:4px 0}.task-more a{gap:4px;padding-block:6px}
 .overdue{margin:18px 0;background:#fff3df;border-radius:var(--radius);color:#77461a}.overdue summary{padding:13px;gap:8px;list-style:none;font-size:.92rem;font-weight:660}.overdue summary::-webkit-details-marker{display:none}.overdue summary svg:last-child{margin-left:auto}.overdue[open] summary svg:last-child{transform:rotate(180deg)}.overdue .rows{padding:0 14px;background:var(--paper);color:var(--ink)}

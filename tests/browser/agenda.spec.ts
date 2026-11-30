@@ -1,6 +1,40 @@
 import { expect, test } from '@playwright/test';
 import type { Snapshot, Task } from '../../web/app/model.ts';
 
+test('agenda kuis menampilkan WIB, tautan Moodle, dan riwayat yang bisa dibuka', async ({ page }, info) => {
+  const now = '2026-11-30T01:00:00Z';
+  await page.clock.setFixedTime(new Date(now));
+  const base = { course_key: 'moodle:10', checked_at: now, opens_text: null, closes_text: null, opens_at: null, closes_at: null };
+  const data: Snapshot = {
+    account: { connection: 'connected', sync: 'complete', last_complete_at: now, last_attempt_at: now },
+    courses: [{ course_key: base.course_key, name: 'Basis Data', state: 'complete', checked_at: now, last_complete_at: now, quiz_scan_complete: true }],
+    assignments: [{ id: '21', course_key: base.course_key, title: 'Tugas normalisasi', submission: 'not_submitted',
+      due_at: '2026-11-30T10:00:00Z', due_text: 'Today', grading_text: null, checked_at: now }],
+    quizzes: [
+      { ...base, id: '1', title: 'Kuis indeks dan kueri', availability: 'open', attempt: 'in_progress', closes_at: '2026-11-30T09:00:00Z' },
+      { ...base, id: '2', title: 'Kuis transaksi basis data', availability: 'upcoming', attempt: 'unknown',
+        opens_at: '2026-12-01T02:00:00Z', closes_text: 'Tuesday, 1 December 2026, 11:00 AM' },
+      { ...base, id: '3', title: 'Kuis normalisasi', availability: 'closed', attempt: 'submitted', closes_at: '2026-11-29T13:00:00Z' },
+    ],
+  };
+  await page.route('**/api/member', route => route.fulfill({ json: data }));
+  await page.goto('/');
+  const panel = page.getByRole('region', { name: 'Kuis Moodle' });
+  await expect(panel.getByText('Sedang dibuka')).toBeVisible();
+  await expect(panel.getByText('Sedang dikerjakan')).toBeVisible();
+  await expect(panel.getByText('Belum dibuka')).toBeVisible();
+  await expect(panel.getByText('Status belum diketahui')).toBeVisible();
+  await expect(panel.getByText('Waktu Moodle')).toBeVisible();
+  await expect(panel.locator('time').first()).toHaveText(/16[.:]00 WIB/);
+  await expect(panel.getByRole('link', { name: 'Kuis indeks dan kueri' })).toHaveAttribute('href', 'https://lmsslc.polinema.ac.id/mod/quiz/view.php?id=1');
+  await expect(page.getByRole('link', { name: 'Tugas normalisasi' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await page.screenshot({ path: info.outputPath('quizzes.png'), fullPage: true });
+  await expect(panel.getByRole('link', { name: 'Kuis normalisasi' })).toBeHidden();
+  await panel.getByText('Kuis yang sudah ditutup').click();
+  await expect(panel.getByText('Sudah dikerjakan')).toBeVisible();
+});
+
 test('riwayat kosong dan koneksi kedaluwarsa memberi tindakan yang sesuai', async ({ page }) => {
   const data: Snapshot = { account: { connection: 'disconnected', sync: 'idle', last_attempt_at: null, last_complete_at: null }, courses: [], assignments: [] };
   let signedIn = true;
