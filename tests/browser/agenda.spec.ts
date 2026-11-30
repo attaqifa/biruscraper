@@ -19,6 +19,45 @@ test('riwayat kosong dan koneksi kedaluwarsa memberi tindakan yang sesuai', asyn
   await expect(page.getByRole('heading', { name: 'Masuk ke agenda' })).toBeVisible();
 });
 
+test('jadwal mingguan menampilkan kelas berikutnya, revisi, dan status data terakhir', async ({ page }, info) => {
+  await page.clock.setFixedTime(new Date('2026-11-30T01:00:00Z'));
+  const meeting = (weekday: number, starts_at: string, ends_at: string, title: string, code: string, room: string | null = null) =>
+    ({ weekday, starts_at, ends_at, code, title, room, lecturer: null, link: null });
+  const week = { term: '2026/2027 Ganjil', class_name: 'UJI-1', meetings: [
+    meeting(1, '07:00', '07:50', 'Algoritma', 'MK01'),
+    meeting(1, '09:30', '11:00', 'Pemrograman Web', 'MK02', 'Lab A'),
+    meeting(5, '10:00', '11:50', 'Basis Data', 'MK03'),
+  ] };
+  const schedule = { week, checked_at: '2026-11-30T00:00:00Z', failed: false };
+  const data: Snapshot = { account: { connection: 'connected', sync: 'complete', last_attempt_at: null, last_complete_at: null },
+    courses: [], assignments: [], schedule };
+  await page.route('**/api/member', route => route.fulfill({ json: data }));
+  await page.goto('/');
+  const panel = page.getByRole('region', { name: 'Kuliah berikutnya' });
+  await expect(panel.locator('.schedule-next').getByText('Pemrograman Web')).toBeVisible();
+  await expect(panel.getByText('Hari ini · 09:30–11:00 WIB')).toBeVisible();
+  await expect(panel.getByRole('link', { name: 'Buka jadwal di SIAKAD' })).toHaveAttribute('href',
+    'https://siakad.polinema.ac.id/mahasiswa/jadwal/index/gm/akademik');
+  await page.screenshot({ path: info.outputPath('schedule.png'), fullPage: true });
+  await panel.getByText('Lihat jadwal mingguan').click();
+  await expect(panel.getByText('Kelas UJI-1 · 2026/2027 Ganjil')).toBeVisible();
+  await expect(panel.getByText('Algoritma')).toBeVisible();
+  await expect(panel.getByText('Basis Data')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await page.screenshot({ path: info.outputPath('schedule-expanded.png'), fullPage: true });
+
+  week.meetings[1] = meeting(1, '10:30', '12:00', 'Pemrograman Web', 'MK02', 'Lab B');
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(panel.getByText('Hari ini · 10:30–12:00 WIB')).toBeVisible();
+  await expect(panel.getByText('Lab A')).toHaveCount(0);
+  await expect(panel.locator('li').filter({ hasText: 'Pemrograman Web' })).toHaveCount(1);
+
+  schedule.failed = true;
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(panel.getByText('Pembaruan jadwal gagal.', { exact: false })).toBeVisible();
+  await expect(panel.getByText('Hari ini · 10:30–12:00 WIB')).toBeVisible();
+});
+
 test('masuk, periksa tugas, perbarui, putuskan koneksi dan keluar', async ({ page }, info) => {
   const now = new Date('2026-11-28T02:00:00Z');
   await page.clock.setFixedTime(now);

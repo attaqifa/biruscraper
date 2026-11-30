@@ -21,7 +21,9 @@ const request = (data?: object, token?: string, cookie?: string, origin = dashbo
     ...(cookie ? { Cookie: cookie } : {}) },
 });
 
-function serveCampus(options: { expiry?: boolean; rejectRefresh?: boolean; networkLoss?: boolean; secondCourse?: boolean } = {}) {
+const scheduleMenu = '/mahasiswa/jadwal/index/gm/akademik';
+function serveCampus(options: { expiry?: boolean; rejectRefresh?: boolean; networkLoss?: boolean; secondCourse?: boolean;
+  schedule?: boolean } = {}) {
   const info = { logins: 0, details: 0, courses: [] as string[], opened: false };
   const fetchCampus: typeof fetch = async (input, init) => {
     const url = new URL(String(input));
@@ -36,7 +38,14 @@ function serveCampus(options: { expiry?: boolean; rejectRefresh?: boolean; netwo
       return Response.json({ output: info.logins === 2 && options.rejectRefresh ? 'denied' : 'ok' });
     }
     if (url.href === SIAKAD + '/beranda') {
-      return new Response(`<span class="username-hide-on-mobile">${credentials.nim}</span><a class="ajaxify" href="/lms">LMS</a>`);
+      return new Response(`<span class="username-hide-on-mobile">${credentials.nim}</span><a class="ajaxify" href="/lms">LMS</a>`
+        + (options.schedule ? `<a class="ajaxify" href="${scheduleMenu}">Jadwal Perkuliahan</a>` : ''));
+    }
+    if (url.href === SIAKAD + scheduleMenu + '/first_load/yes') {
+      assert.equal(new Headers(init?.headers).get('X-Requested-With'), 'XMLHttpRequest');
+      return new Response('<h3>Tahun Akademik : 2026/2027 Ganjil</h3><h3>Kelas : UJI-1</h3><table id="mytable">'
+        + '<thead><tr><th>HARI</th><th>JAM</th><th>KODE MK</th><th>MATA KULIAH</th></tr></thead>'
+        + '<tbody><tr><td>Senin</td><td>09:00 - 11:00</td><td>MK01</td><td>Jaringan Komputer</td></tr></tbody></table>');
     }
     if (url.href === SIAKAD + '/lms/first_load/yes') return new Response(`<a href="${SPADA}/spada/">Connect to LMS Polinema</a>`);
     const card = (id: string) => `<div><div class="gallery_grid_item"><a href="${MOODLE}/course/view.php?id=${id}">LMS</a><span class="gallery_image_title">Kelas ${id}</span></div></div>`;
@@ -167,6 +176,7 @@ test('login yang ditolak atau dibatasi tidak membuat pemilik dan sesi web', asyn
 function testWorker(options: Parameters<typeof serveCampus>[0], completed: string[] = []) {
   const campus = serveCampus(options);
   const saved: Record<string, unknown>[] = [];
+  const schedules: unknown[] = [];
   const finished: string[] = [];
   const mockDatabase: typeof fetch = async (input, init) => {
     const url = new URL(String(input));
@@ -176,13 +186,25 @@ function testWorker(options: Parameters<typeof serveCampus>[0], completed: strin
     assert.equal(args.p_user, owner);
     assert.equal(args.p_token, other);
     if (url.pathname.endsWith('/birus_save_course')) saved.push(args.p_course);
+    if (url.pathname.endsWith('/birus_save_schedule')) schedules.push(args.p_schedule);
     if (url.pathname.endsWith('/birus_finish')) finished.push(args.p_state);
     return Response.json(true);
   };
   const worker = workerApi(env, mockDatabase, campus.fetchCampus);
   const run = () => worker(request({}, env.BIRUS_WORKER_SECRET));
-  return { ...campus, worker, run, saved, finished };
+  return { ...campus, worker, run, saved, schedules, finished };
 }
+
+test('pekerja membaca jadwal dengan sesi SIAKAD yang sama dan tetap menyimpan tugas', async () => {
+  const flow = testWorker({ schedule: true });
+  assert.deepEqual(await (await flow.run()).json(), { status: 'complete' });
+  assert.equal(flow.info.logins, 1);
+  assert.deepEqual(flow.schedules, [{ term: '2026/2027 Ganjil', class_name: 'UJI-1', meetings: [
+    { weekday: 1, starts_at: '09:00', ends_at: '11:00', code: 'MK01', title: 'Jaringan Komputer',
+      lecturer: null, room: null, link: null },
+  ] }]);
+  assert.equal(flow.saved[0].key, 'moodle:10');
+});
 
 test('pekerja membuat satu sesi baru ketika Moodle mengembalikan login dan melanjutkan tugas yang tertunda', async () => {
   const flow = testWorker({ expiry: true });

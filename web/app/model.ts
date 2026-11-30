@@ -1,3 +1,5 @@
+import type { WeeklySchedule } from '../../src/schedule.ts';
+
 export const submissionLabels = {
   submitted: 'Sudah dikumpulkan', not_submitted: 'Belum ada pengumpulan', draft: 'Draf', unknown: 'Status belum diketahui',
 };
@@ -7,17 +9,40 @@ export type Course = { course_key: string; name: string; state: 'complete' | 'pa
   checked_at: string; last_complete_at: string | null };
 export type Snapshot = { account: { connection: 'connected' | 'reconnect' | 'disconnected';
   sync: 'idle' | 'queued' | 'running' | 'complete' | 'partial' | 'failed'; last_complete_at: string | null; last_attempt_at: string | null };
-  courses: Course[]; assignments: Task[] };
+  courses: Course[]; assignments: Task[]; schedule?: ScheduleSnapshot | null };
+export type ScheduleSnapshot = { week: WeeklySchedule | null; checked_at: string | null; failed: boolean };
 
 const clock = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 export const stamp = (iso: string) => clock.format(new Date(iso)) + ' WIB';
+const minuteMs = 60_000;
+const dayMs = 24 * 60 * minuteMs;
+const wibOffset = 7 * 60 * minuteMs;
+const wibDay = (ms: number) => Math.floor((ms + wibOffset) / dayMs);
+export const weekdays = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+
+export function nextMeeting(meetings: WeeklySchedule['meetings'], now: number) {
+  const today = wibDay(now);
+  const weekday = (new Date(today * dayMs).getUTCDay() + 6) % 7 + 1;
+  let next: { meeting: WeeklySchedule['meetings'][number]; start: number; daysAway: number } | null = null;
+  for (const meeting of meetings) {
+    const [hour, minute] = meeting.starts_at.split(':').map(Number);
+    let daysAway = (meeting.weekday - weekday + 7) % 7;
+    let start = (today + daysAway) * dayMs - wibOffset + (hour * 60 + minute) * minuteMs;
+    if (start < now) {
+      start += 7 * dayMs;
+      daysAway += 7;
+    }
+    if (!next || start < next.start) next = { meeting, start, daysAway };
+  }
+  return next;
+}
+
 export const groups = ['Lewat tenggat', 'Hari ini', '7 hari ke depan', 'Setelah 7 hari', 'Tenggat perlu diperiksa', 'Tanpa tenggat tercantum'];
 export function group(task: Task, now: number) {
   if (!task.due_text) return 5;
   if (!task.due_at || !Number.isFinite(Date.parse(task.due_at))) return 4;
   const due = Date.parse(task.due_at);
   if (due < now) return 0;
-  const day = (ms: number) => Math.floor((ms + 7 * 3600_000) / 86_400_000);
-  const days = day(due) - day(now);
+  const days = wibDay(due) - wibDay(now);
   return days === 0 ? 1 : days <= 7 ? 2 : 3;
 }

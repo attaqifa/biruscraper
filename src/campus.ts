@@ -33,7 +33,7 @@ export class CampusSession {
     this.signal = signal;
   }
 
-  async read(target: string, loginForm?: URLSearchParams, ajaxMenu = false): Promise<Page> {
+  async read(target: string, loginForm?: URLSearchParams, ajaxMenu = false, requestSignal = this.signal): Promise<Page> {
     let url = campusUrl(target, SIAKAD);
     let form = loginForm;
     for (let redirect = 0; redirect <= 10; redirect++) {
@@ -49,7 +49,7 @@ export class CampusSession {
       if (cookies) headers.set('Cookie', cookies);
       const response = await this.transport(url, {
         method: form ? 'POST' : 'GET', body: form, headers, redirect: 'manual',
-        signal: AbortSignal.any([this.signal, AbortSignal.timeout(20_000)]),
+        signal: AbortSignal.any([this.signal, requestSignal, AbortSignal.timeout(20_000)]),
       });
       for (const cookie of response.headers.getSetCookie()) {
         await this.jar.setCookie(cookie, url.href, { ignoreError: true });
@@ -128,8 +128,10 @@ export async function verifyCampusIdentity(session: CampusSession, nim: string, 
   return home;
 }
 
-export async function openSpada(session: CampusSession, nim: string, password: string, setStage?: (stage: string) => void) {
+export async function openSpada(session: CampusSession, nim: string, password: string, setStage?: (stage: string) => void,
+  onVerifiedHome?: (home: Page) => Promise<void>) {
   const home = await verifyCampusIdentity(session, nim, password, setStage);
+  await onVerifiedHome?.(home);
   setStage?.('menu LMS');
   const menu = uniqueLink(home, 'a.ajaxify[href]', (label, url) => label === 'LMS' && url.origin === SIAKAD);
   // SIAKAD's sidebar adds this suffix when loading the LMS menu.

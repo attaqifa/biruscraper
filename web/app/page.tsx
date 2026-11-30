@@ -38,14 +38,14 @@ function Credentials({ link = false, busy, action }: { link?: boolean; busy: boo
     <label>NIM<input name="nim" inputMode="numeric" autoComplete="username" pattern="[0-9]{1,30}" maxLength={30} placeholder="Masukkan NIM" required/></label>
     <label>Kata sandi SIAKAD<span className="password"><input name="password" type={visible ? 'text' : 'password'} autoComplete="current-password" maxLength={256} required placeholder="Masukkan kata sandi"/>
       <button type="button" className="eye" aria-label={visible ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'} onClick={() => show(!visible)}>{visible ? <EyeOff/> : <Eye/>}</button></span></label>
-    <label className="choice"><input type="checkbox" name="consent" required={link}/><span><strong>Izinkan sinkronisasi tugas</strong><small>Simpan kredensial kampus secara terenkripsi agar Biruscraper dapat memperbarui tugas.</small></span></label>
+    <label className="choice"><input type="checkbox" name="consent" required={link}/><span><strong>Izinkan sinkronisasi agenda</strong><small>Simpan kredensial kampus secara terenkripsi agar Biruscraper dapat memperbarui jadwal dan tugas.</small></span></label>
     <button className="primary" disabled={busy}>{busy ? 'Memeriksa akun…' : link ? 'Hubungkan akun' : 'Masuk dengan SIAKAD'}<ArrowRight size={18}/></button>
   </form>;
 }
 
 function Cover() {
   return <div className="cover"><div className="folio" aria-hidden="true"><i/><i/><i/><span className="spine"/><span className="folio-lines"/></div>
-    <div><h2>Agenda tugas</h2><p>Tenggat, pengumpulan, dan mata kuliahmu dalam satu tempat.</p></div></div>;
+    <div><h2>Agenda kuliah</h2><p>Jadwal kuliah, tenggat, dan status pengumpulan tugas.</p></div></div>;
 }
 
 export default function Page() {
@@ -127,10 +127,10 @@ export default function Page() {
           {warning}<Credentials busy={busy} action={action}/></div></section> :
         settings ? <section className="settings"><button className="back" onClick={() => setSettings(false)}><ChevronLeft/>Agenda</button>
           <h1>Pengaturan akun</h1>{warning}<section><Layers2 className="title-icon"/><h2>Koneksi SIAKAD</h2>
-          {snapshot.account.connection === 'connected' ? <><p>Kredensial tersimpan secara terenkripsi untuk memperbarui tugas.</p>
-            {confirmDisconnect ? <div className="confirm"><strong>Putuskan koneksi SIAKAD?</strong><p>Kredensial tersimpan akan dihapus dan pembaruan dihentikan. Riwayat tugas tetap bisa dibaca.</p><button className="danger" disabled={busy} onClick={() => action({ action: 'disconnect' })}>Ya, putuskan koneksi</button> <button onClick={() => confirm(false)}>Batal</button></div> :
+          {snapshot.account.connection === 'connected' ? <><p>Kredensial tersimpan secara terenkripsi untuk memperbarui jadwal dan tugas.</p>
+            {confirmDisconnect ? <div className="confirm"><strong>Putuskan koneksi SIAKAD?</strong><p>Kredensial tersimpan akan dihapus dan pembaruan dihentikan. Jadwal dan tugas terakhir tetap bisa dibaca.</p><button className="danger" disabled={busy} onClick={() => action({ action: 'disconnect' })}>Ya, putuskan koneksi</button> <button onClick={() => confirm(false)}>Batal</button></div> :
               <button onClick={() => confirm(true)}>Putuskan koneksi</button>}</> :
-            <><p>{snapshot.account.connection === 'reconnect' ? 'SIAKAD meminta verifikasi ulang. Masukkan akun yang sama untuk melanjutkan.' : 'Hubungkan akun untuk mulai memperbarui tugas.'}</p>
+            <><p>{snapshot.account.connection === 'reconnect' ? 'SIAKAD meminta verifikasi ulang. Masukkan akun yang sama untuk melanjutkan.' : 'Hubungkan akun untuk mulai memperbarui jadwal dan tugas.'}</p>
               <Credentials link busy={busy} action={action}/></>}</section>
           <section><h2>Sesi perangkat</h2><p>Keluar mengakhiri sesi Biruscraper di perangkat ini.</p><button disabled={busy} onClick={() => action({ action: 'logout' })}>Keluar</button></section></section> :
         <>{warning}<Agenda data={snapshot} openSettings={() => setSettings(true)} refresh={() => action({ action: 'refresh' })} disabled={busy || (working && !workerFailed)} retry={workerFailed}/></>}

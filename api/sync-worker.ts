@@ -42,6 +42,12 @@ export async function runClaim(env: NodeJS.ProcessEnv, store: ReturnType<typeof 
     const result = await scanSemester(credentials, campus, signal, {
       completedCourses: new Set(job.completed_courses),
       verifyDates: true,
+      async saveSchedule(schedule) {
+        if (!await store.rpc<boolean>('save_schedule', { ...lease, p_schedule: schedule })) {
+          revoked.abort();
+          throw new Error('Lease lost');
+        }
+      },
       async save(key, course) {
         if (!await store.rpc<boolean>('save_course', { ...lease, p_course: coursePayload(key, course) })) {
           revoked.abort();

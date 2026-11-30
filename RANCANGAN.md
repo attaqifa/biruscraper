@@ -4,7 +4,7 @@
 
 Dari HP atau laptop, mahasiswa membuka satu alamat HTTPS untuk melihat tugas apa yang tenggatnya dekat, apakah sudah dikumpulkan, dan kapan statusnya terakhir diperiksa. Server memperbarui data meskipun browser ditutup dan laptop dimatikan. Scraper dan dasbor menggunakan TypeScript tanpa AI.
 
-Mulai dengan akun sendiri, lalu bagikan alamat Biruscraper kepada teman setelah isolasi data antaranggota lulus uji. Setiap mahasiswa memakai akun SIAKAD miliknya untuk membuka dasbor pribadi. Versi pertama membaca aktivitas *Assignment* semester berjalan. Pengumuman kampus dan kuis bisa menyusul setelah sumbernya dikonfirmasi.
+Mulai dengan akun sendiri, lalu bagikan alamat Biruscraper kepada teman setelah isolasi data antaranggota lulus uji. Setiap mahasiswa memakai akun SIAKAD miliknya untuk membuka dasbor pribadi. Versi pertama membaca aktivitas *Assignment* semester berjalan. Pengembangan berikutnya mengikuti [urutan agenda akademik](#urutan-pengembangan-agenda-akademik).
 
 ## Alur pemakaian
 
@@ -123,7 +123,7 @@ Skema pada proyek uji diterapkan melalui SQL Editor Supabase. Riwayat migrasi CL
 | M4 · Uji dasbor di HP dan laptop | Formulir Masuk dengan SIAKAD, daftar tugas, filter, progres, dan pengaturan sinkronisasi | Dari kedua perangkat, pemilik bisa masuk dengan NIM dan kata sandi, mengaktifkan sinkronisasi, menemukan tenggat terdekat, membedakan draf dan tugas terkirim, serta membuka tugas asli. Periksa tampilan sebelum ada data, saat satu kelas tertunda, dan saat pemilik perlu menghubungkan akun kembali. |
 | M5 · Uji pemakaian harian dengan teman | Uji coba terbatas dengan akun SIAKAD masing-masing | Setelah M3 lulus, satu teman masuk dengan akun miliknya dan mengaktifkan sinkronisasi. Tutup browser dan periksa hasil dua siklus terjadwal dari HP. Cocokkan tiap dasbor dengan LMS masing-masing. Uji pemulihan saat sesi nyata kedaluwarsa. Pastikan ketika satu anggota memutus koneksi, anggota lain tetap menerima pembaruan dan tidak ada kredensial kampus di log, tabel tugas, atau respons web. |
 
-Versi pertama siap digunakan ketika pemilik bisa membuka tautan yang sama dari HP maupun laptop, menemukan tugas yang perlu diperiksa, dan mengetahui kapan setiap informasi berhasil dibaca. Pengingat tenggat dan pengumuman kampus dapat ditambahkan sesudah ketepatan data dan pembaruan dari hosting terbukti.
+Versi pertama siap digunakan ketika pemilik bisa membuka tautan yang sama dari HP maupun laptop, menemukan tugas yang perlu diperiksa, dan mengetahui kapan setiap informasi berhasil dibaca. Pengingat tenggat dapat ditambahkan sesudah ketepatan data dan pembaruan dari hosting terbukti.
 
 ### Mengulangi M4
 
@@ -150,3 +150,52 @@ Jadwal `birus-member-sync` memanggil fungsi privat Vercel setiap 15 menit pada z
 Untuk menghentikan uji, nonaktifkan jadwal Preview. Pemilik dapat memutus koneksi dari pengaturan akun untuk menghapus kredensial tersimpan. Jadwal M5 tidak memerlukan perubahan skema database setelah migrasi M4.
 
 **Uji jadwal untuk akun pemilik lulus pada 29 November 2026.** Vercel memulai dua pembaruan otomatis saat dasbor ditutup, masing-masing pukul 08.02.35 dan 08.47.35 WIB. Supabase mencatat pembaruan lengkap pada 08.03.49 dan 08.48.46 WIB. Setiap putaran menghasilkan 30 tugas. Pada putaran kedua, seluruh tugas diperiksa ulang, dengan 22 sudah dikumpulkan, delapan belum ada pengumpulan, dan 23 tenggat terverifikasi. Jadwal Preview dinonaktifkan setelah putaran kedua. Uji dengan peserta kedua masih perlu dilakukan memakai akun SIAKAD miliknya sendiri.
+
+## Urutan pengembangan agenda akademik
+
+Beranda **Hari ini** menampilkan kelas berikutnya, tugas yang perlu dikerjakan, dan kuis yang segera tutup. Kalender menampilkan agenda beberapa hari atau minggu ke depan. Presensi, KRS, dan nilai tampil di halaman **Akademik**.
+
+### 1. Verifikasi sumber untuk satu kelas
+
+- Cari jadwal semester aktif di SIAKAD mahasiswa atau sumber resmi jurusan. Catat bagaimana prodi dan kelas dikenali, serta bagaimana revisi jadwal diterbitkan. Jadwal JTI dari semester sebelumnya bisa dipakai untuk mengenali format. [Contoh jadwal JTI](https://jti.polinema.ac.id/information/pengumuman-jadwal-perkuliahan-semester-genap-tahun-akademik-2025-2026-jurusan-teknologi-informasi/)
+- Buka satu kuis dari akun mahasiswa dan catat di mana jam buka, jam tutup, serta status pengerjaan muncul. Pembaca yang ada sudah membuka halaman kelas dan kalender Moodle untuk tugas. [Pemindaian kelas](src/m2.ts) · [Pembaca kalender Moodle](src/deadlines.ts)
+- **Selesai jika** tersedia contoh data yang sudah disamarkan atau catatan bahwa sumber belum bisa dibaca konsisten. Mulai tahap jadwal jika sumbernya siap. Jika jadwal belum siap dan sumber kuis tersedia, kerjakan tahap kuis lebih dulu.
+
+#### Hasil verifikasi 30 November 2026
+
+- **Jadwal SIAKAD siap untuk uji satu kelas.** Menu **Akademik → Jadwal Perkuliahan** memuat label kelas dan tahun akademik **2026/2027 Ganjil**. Tabel `#mytable` langsung memuat 9 baris di respons HTML, dengan kolom hari, rentang jam, kode mata kuliah, nama mata kuliah, dan dosen. Ruang, jadwal ujian, dan penanda revisi belum terverifikasi dari halaman ini. [SIAKAD Polinema](https://siakad.polinema.ac.id/)
+- Contoh baris dengan nilai pengganti sesuai format yang terbaca adalah `Senin | 08:00 - 09:40 | MK000 | Mata Kuliah Contoh | Dosen Contoh`. Jam dibaca sebagai waktu kampus di WIB. Label kelas dan tahun akademik dibaca dari halaman yang sama dengan jadwal.
+- **Moodle menyediakan waktu tutup kuis.** Empat halaman informasi kuis di tiga kelas yang diperiksa menampilkan waktu tutup di `.quizinfo`, dengan pola `This quiz closed on <hari>, <tanggal>, <jam AM/PM>`. Tiga halaman juga memuat baris percobaan pada tabel `.quizattemptsummary`. Keempat kuis sudah tutup. Waktu buka, pemetaan status percobaan, dan zona waktu teks Moodle masih perlu dicocokkan saat mengerjakan tahap kuis. [Pengaturan waktu kuis Moodle](https://docs.moodle.org/502/en/Quiz_settings)
+- **Lanjut ke tahap 2.** Gunakan jadwal mingguan SIAKAD dari akun mahasiswa sebagai sumber awal **Hari ini**. Tampilkan hari, jam, dan mata kuliah berikutnya. Tambahkan ruang, jadwal ujian, dan penanganan revisi setelah tersedia contoh resmi yang bisa diverifikasi.
+
+### 2. Tampilkan jadwal kuliah dan ujian
+
+- Mulai dari jadwal mingguan satu kelas. Tampilkan jam, mata kuliah, dan ruang atau tautan kelas di **Hari ini**. Tambahkan jadwal ujian dan revisi ketika sumber resmi mencantumkan kelas yang terdampak dan waktu berlakunya.
+- **Selesai jika** jadwal satu minggu untuk kelas uji cocok dengan sumber, kelas berikutnya tampil benar di HP, dan jadwal yang direvisi tampil satu kali dengan jam atau ruang terbaru.
+
+#### Jadwal mingguan di agenda
+
+- Sinkronisasi akun membaca jadwal SIAKAD dan menyimpan satu versi jadwal per mahasiswa. Jadwal terbaru menggantikan seluruh versi lama. Jika halaman gagal dibaca, agenda menampilkan data terakhir beserta waktu pemeriksaannya.
+- Panel **Kuliah berikutnya** memakai jam WIB. Mahasiswa juga bisa membuka jadwal mingguan dan halaman resmi SIAKAD. Ruang dan tautan kelas tampil jika tersedia. Pada akun uji, 9 dari 9 baris cocok dengan SIAKAD. Kolom tautan di akun tersebut hanya mengarah ke beranda SIAKAD, sehingga panel menyediakan tautan ke halaman jadwal.
+- Jadwal ujian dan perubahan yang hanya berlaku untuk pertemuan tertentu masih menunggu sumber resmi yang mencantumkan kelas dan tanggal. Uji revisi jadwal mingguan memakai data sintetis.
+- Terapkan migrasi `20261130000100_weekly_schedule.sql` sebelum menjalankan versi pekerja ini di lingkungan yang memakai Supabase.
+
+### 3. Masukkan kuis Moodle ke agenda
+
+- Tampilkan jam buka dan tutup, tautan ke kuis, serta status pengerjaan yang tersedia untuk akun tersebut. Kuis yang belum bisa diakses menampilkan jam buka jika tercantum. Status yang belum terbaca tampil sebagai **Status belum diketahui**. [Pengaturan waktu kuis Moodle](https://docs.moodle.org/502/en/Quiz_settings)
+- **Selesai jika** agenda menampilkan tugas dan kuis bersama, waktu tutup cocok dalam WIB, dan kuis yang belum buka, sedang buka, serta sudah dikerjakan tampil sesuai sumber. Gunakan data sintetis untuk keadaan yang belum muncul di akun uji.
+
+### 4. Tambahkan kalender akademik
+
+- Ambil periode UTS/UAS, libur, dan tenggat daftar ulang dari kalender resmi semester aktif. Tampilkan periode ujian di kalender, lalu gunakan rincian jam dan ruang dari jadwal kelas ketika tersedia. [Kalender akademik JTI](https://jti.polinema.ac.id/kalender-akademik/)
+- **Selesai jika** tanggal awal dan akhir cocok dengan sumber, kalender menampilkan semester yang benar, dan revisi menggantikan entri lama.
+
+### 5. Tambahkan presensi dan status KRS
+
+- Periksa menu akun mahasiswa dan mulai dari data yang tersedia. Tampilkan ringkasan presensi per mata kuliah dan status validasi KRS semester aktif sesuai catatan SIAKAD, dengan waktu terakhir diperiksa.
+- **Selesai jika** ringkasan cocok dengan SIAKAD, data gagal dibaca bisa dibedakan dari catatan kosong, dan uji dua akun memastikan masing-masing hanya melihat datanya sendiri.
+
+### 6. Tambahkan nilai dan KHS
+
+- Tampilkan nilai yang sudah terlihat di SIAKAD dan ringkasan KHS per semester. Gunakan IPS atau IPK resmi jika tercantum dan sertakan tautan ke sumber. [Pedoman layanan akademik Polinema](https://helpakademik.polinema.ac.id/download/BUKU-PEDOMAN-LAYANAN-AKADEMIK.pdf)
+- **Selesai jika** nilai yang belum terbit, nilai E, dan semester yang berbeda tampil sesuai sumber, serta hasil uji dua akun menunjukkan data tetap pribadi.

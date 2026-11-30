@@ -3,6 +3,7 @@ import { assignmentFields } from './assignments.ts';
 import { calendarReader } from './deadlines.ts';
 import { CampusAuthRequired, CampusError, CampusSession, campusErrorMessage, campusUrl, compact, MOODLE, openSpada, SPADA } from './campus.ts';
 import type { Page } from './campus.ts';
+import { readSchedule, type WeeklySchedule } from './schedule.ts';
 
 type CourseLink = { name: string } & (
   { state: 'linked'; url: URL } | { state: 'unlinked' } | { state: 'failed'; reason: string }
@@ -132,7 +133,12 @@ async function scanCourse(read: (url: string) => Promise<Page>, course: CourseLi
   }
 }
 
-type SemesterProgress = { completedCourses: ReadonlySet<string>; verifyDates?: boolean; save: (key: string, course: CourseResult) => Promise<void> };
+type SemesterProgress = {
+  completedCourses: ReadonlySet<string>;
+  verifyDates?: boolean;
+  save: (key: string, course: CourseResult) => Promise<void>;
+  saveSchedule?: (schedule: WeeklySchedule | null) => Promise<void>;
+};
 
 export async function scanSemester(config: { nim: string; password: string }, transport: typeof fetch = fetch,
   signal = AbortSignal.timeout(105_000), progress?: SemesterProgress): Promise<ScanResult> {
@@ -159,7 +165,13 @@ export async function scanSemester(config: { nim: string; password: string }, tr
     return page;
   };
   try {
-    const spada = await openSpada(session, config.nim, config.password, current => { stage = current; });
+    const saveSchedule = progress?.saveSchedule;
+    const spada = await openSpada(session, config.nim, config.password, current => { stage = current; }, saveSchedule && (async home => {
+      stage = 'jadwal perkuliahan SIAKAD';
+      const schedule = await readSchedule(session, home);
+      signal.throwIfAborted();
+      await saveSchedule(schedule);
+    }));
     stage = 'daftar kelas aktif Spada';
     const sources = discoverCourses(spada);
     const linkedAtMs = elapsed(start);
