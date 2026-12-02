@@ -36,8 +36,13 @@ export function WeeklySchedule({ schedule, now, connected, working }: {
           {schedule.failed ? 'Pembaruan jadwal gagal.' : 'Sinkronisasi jadwal berhenti.'} Data terakhir diperiksa {stamp(schedule.checked_at)}.
         </p>}
       </div>
-      <a className="schedule-source" href={scheduleUrl} target="_blank" rel="noreferrer">Buka jadwal di SIAKAD <ArrowUpRight size={15} aria-hidden="true"/></a>
     </div>
+  </section>;
+}
+
+export function ScheduleDetails({ schedule }: { schedule?: ScheduleSnapshot | null }) {
+  const week = schedule?.week;
+  return <section className="schedule schedule-reference" aria-label="Jadwal mingguan">
     {!!week?.meetings.length && <details className="schedule-week">
       <summary>Lihat jadwal mingguan <ChevronDown size={16} aria-hidden="true"/></summary>
       <p className="schedule-term">Kelas {week.class_name} · {week.term}</p>
@@ -52,5 +57,6 @@ export function WeeklySchedule({ schedule, now, connected, working }: {
         </div>;
       })}
     </details>}
+    <a className="schedule-source" href={scheduleUrl} target="_blank" rel="noreferrer">Buka jadwal di SIAKAD <ArrowUpRight size={15} aria-hidden="true"/></a>
   </section>;
 }

@@ -179,3 +179,39 @@ aside button[aria-pressed=true]{background:#dde6fa;color:var(--blue-dark)}aside 
 @media(max-width:480px){.schedule-overview{padding:15px 14px 6px;column-gap:16px}.schedule-week{padding:0 14px}.schedule-day li{grid-template-columns:1fr}.schedule-day li+li{margin-top:6px}}
 @media(max-width:520px){.top nav{gap:2px}.top nav svg{display:none}.top nav button{padding-inline:6px;font-size:.88rem}}
 .agent-token{white-space:pre-wrap;word-break:break-all;font-size:.8rem;background:#eef2f0;border-radius:6px;padding:12px;margin:10px 0 0;user-select:all}
+
+.agenda-refresh { display:inline-flex; align-items:center; gap:8px; color:var(--blue-dark); min-height:44px }
+.agenda > .schedule { margin-bottom:20px }
+.agenda > .schedule .schedule-overview { padding:12px 16px }
+.schedule-next { display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 16px; margin-top:3px }
+.schedule-next > strong { font-size:1.08rem }
+.agenda-filters { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:12px 0 }
+.agenda-filters select { max-width:100%; min-height:44px; font-size:.86rem }
+.activity-title { border:0; text-align:left; border-radius:3px; background:transparent; padding:6px 0; min-height:44px }
+.activity-title:hover { background:transparent }
+.activity-title[aria-expanded=true] svg { transform:rotate(180deg) }
+.activity .deadline small:first-child { margin:0 }
+.activity .deadline time { font-weight:650 }
+.activity .urgent, .activity .urgent small { color:#894410 }
+.verify-task { display:block; padding:6px 0; font-size:.85rem }
+.verify-summary { min-height:44px; color:var(--blue-dark); text-align:left }
+.agenda-reference { min-width:0; overflow-wrap:anywhere; padding:0; background:transparent }
+.agenda-reference .schedule-reference { background:transparent; border:0; margin:0 }
+.schedule-reference .schedule-week { border:0; padding:0 }
+.agenda-reference .academic-calendar { margin:8px 0 0 }
+.agenda-reference .academic-calendar-overview, .agenda-reference .academic-calendar-groups,
+.agenda-reference .academic-calendar-holidays .rows { grid-template-columns:1fr }
+.course-checks summary { padding:14px 0; color:var(--blue-dark); font-weight:650 }
+.course-checks li { padding:8px 0 }
+.course-checks small { display:block }
+@media (max-width:740px) {
+  .activity { grid-template-columns:minmax(0,1fr); gap:4px }
+  .activity .deadline { display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 6px }
+  .activity > div:nth-child(3) { max-width:none }
+  .agenda > .schedule .schedule-next { column-gap:10px }
+  .agenda .page-heading { gap:10px }
+  .agenda .page-heading:has(.agenda-refresh) { display:grid; grid-template-columns:1fr auto }
+  .agenda-refresh { position:relative; justify-content:center; width:44px }
+  .agenda-refresh span { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+  .agenda-reference { border-top:1px solid var(--line); padding-top:12px }
+}

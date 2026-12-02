@@ -64,6 +64,6 @@ export function TaskDetail({ task, href, openSettings }: { task: Task; href: str
         {downloadError && <p role="alert">{downloadError}</p>}
       </> : <p role="status">Memuat instruksi dan lampiran dari Moodle…</p>}
     <div className="task-detail-footer"><small>Diperiksa {stamp(task.checked_at)}</small>
-      <a href={href} target="_blank" rel="noreferrer">Buka di LMS <ArrowUpRight aria-hidden="true" size={14}/></a></div>
+      <a href={href} target="_blank" rel="noreferrer">Buka di Moodle <ArrowUpRight aria-hidden="true" size={14}/></a></div>
   </div>;
 }

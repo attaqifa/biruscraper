@@ -20,8 +20,8 @@ test('detail tugas memuat instruksi, mengunduh lampiran, dan menampilkan kegagal
       : route.fulfill({ status: 404, json: { error: 'Lampiran sudah dipindahkan atau tidak tersedia.' } });
   });
   await page.goto('/');
-  const row = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Tugas normalisasi' }) });
-  const details = row.getByRole('button', { name: 'Detail tugas' });
+  const row = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Tugas normalisasi' }) });
+  const details = row.getByRole('button', { name: 'Tugas normalisasi' });
   await details.click();
   await expect(details).toHaveAttribute('aria-expanded', 'true');
   await expect(row.getByText('Buat diagram. Simpan hasil dalam PDF.')).toBeVisible();
@@ -120,10 +120,13 @@ test('agenda kuis menampilkan WIB, tautan Moodle, dan riwayat yang bisa dibuka',
   const data: Snapshot = {
     account: { connection: 'connected', sync: 'complete', last_complete_at: now, last_attempt_at: now },
     courses: [{ course_key: base.course_key, name: 'Basis Data', state: 'complete', checked_at: now, last_complete_at: now, quiz_scan_complete: true }],
+    schedule: { checked_at: now, failed: false, week: { class_name: 'UJI-1', term: 'Ganjil', meetings: [
+      { weekday: 1, starts_at: '10:00', ends_at: '11:40', code: 'BD', title: 'Basis Data', room: 'Ruang A3', lecturer: null, link: null },
+    ] } },
     assignments: [{ id: '21', course_key: base.course_key, title: 'Tugas normalisasi', submission: 'not_submitted',
       due_at: '2026-11-30T10:00:00Z', due_text: 'Today', grading_text: null, checked_at: now }],
     quizzes: [
-      { ...base, id: '1', title: 'Kuis indeks dan kueri', availability: 'open', attempt: 'in_progress', closes_at: '2026-11-30T09:00:00Z' },
+      { ...base, id: '1', title: 'Kuis indeks dan kueri', availability: 'open', attempt: 'in_progress', closes_at: '2026-11-30T01:45:00Z' },
       { ...base, id: '2', title: 'Kuis transaksi basis data', availability: 'upcoming', attempt: 'unknown',
         opens_at: '2026-12-01T02:00:00Z', closes_text: 'Tuesday, 1 December 2026, 11:00 AM' },
       { ...base, id: '3', title: 'Kuis normalisasi', availability: 'closed', attempt: 'submitted', closes_at: '2026-11-29T13:00:00Z' },
@@ -131,20 +134,37 @@ test('agenda kuis menampilkan WIB, tautan Moodle, dan riwayat yang bisa dibuka',
   };
   await page.route('**/api/member', route => route.fulfill({ json: data }));
   await page.goto('/');
-  const panel = page.getByRole('region', { name: 'Kuis Moodle' });
+  const panel = page.getByRole('region', { name: 'Tugas dan kuis' });
   await expect(panel.getByText('Sedang dibuka')).toBeVisible();
   await expect(panel.getByText('Sedang dikerjakan')).toBeVisible();
   await expect(panel.getByText('Belum dibuka')).toBeVisible();
   await expect(panel.getByText('Status belum diketahui')).toBeVisible();
-  await expect(panel.getByText('Waktu Moodle')).toBeVisible();
-  await expect(panel.locator('time').first()).toHaveText(/16[.:]00 WIB/);
-  await expect(panel.getByRole('link', { name: 'Kuis indeks dan kueri' })).toHaveAttribute('href', 'https://lmsslc.polinema.ac.id/mod/quiz/view.php?id=1');
-  await expect(page.getByRole('link', { name: 'Tugas normalisasi' })).toBeVisible();
+  await expect(panel.locator('.activity-title')).toHaveText(['Kuis indeks dan kueri', 'Tugas normalisasi', 'Kuis transaksi basis data']);
+  await panel.getByRole('button', { name: 'Kuis transaksi basis data' }).click();
+  await expect(panel.getByText(/Tuesday, 1 December/)).toBeVisible();
+  await panel.getByRole('button', { name: 'Kuis transaksi basis data' }).click();
+  await expect(panel.locator('time').first()).toHaveText(/08[.:]45 WIB/);
+  await expect(panel.getByText('45 menit lagi')).toBeVisible();
+  await panel.getByRole('button', { name: 'Kuis indeks dan kueri' }).click();
+  await expect(panel.getByRole('link', { name: 'Buka di Moodle' })).toHaveAttribute('href', 'https://lmsslc.polinema.ac.id/mod/quiz/view.php?id=1');
+  await panel.getByRole('button', { name: 'Kuis indeks dan kueri' }).click();
+  await expect(page.getByRole('button', { name: 'Tugas normalisasi' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: info.outputPath('quizzes.png'), fullPage: true });
-  await expect(panel.getByRole('link', { name: 'Kuis normalisasi' })).toBeHidden();
-  await panel.getByText('Kuis yang sudah ditutup').click();
+  await expect(panel.getByRole('button', { name: 'Kuis normalisasi' })).toBeHidden();
+  await panel.getByRole('button', { name: 'Semua aktivitas' }).click();
   await expect(panel.getByText('Sudah dikerjakan')).toBeVisible();
+
+  data.assignments[0].submission = 'unknown';
+  data.quizzes![0].attempt = 'submitted';
+  data.courses[0].quiz_scan_complete = false;
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await panel.getByRole('button', { name: 'Perlu dicek' }).click();
+  await expect(page.getByRole('status')).toContainText('Data belum lengkap untuk Basis Data');
+  await expect(panel.getByRole('button', { name: 'Kuis indeks dan kueri' })).toHaveCount(0);
+  await panel.getByRole('button', { name: '1 tugas perlu dicek di Moodle' }).click();
+  await expect(panel.locator('.activity-title')).toHaveText(['Tugas normalisasi']);
+  await expect(panel.getByRole('link', { name: 'Cek di Moodle' })).toHaveAttribute('href', /assign\/view\.php\?id=21$/);
 });
 
 test('riwayat kosong dan koneksi kedaluwarsa memberi tindakan yang sesuai', async ({ page }) => {
@@ -182,13 +202,14 @@ test('jadwal mingguan menampilkan kelas berikutnya, revisi, dan status data tera
   const panel = page.getByRole('region', { name: 'Kuliah berikutnya' });
   await expect(panel.locator('.schedule-next').getByText('Pemrograman Web')).toBeVisible();
   await expect(panel.getByText('Hari ini · 09:30–11:00 WIB')).toBeVisible();
-  await expect(panel.getByRole('link', { name: 'Buka jadwal di SIAKAD' })).toHaveAttribute('href',
+  const weekPanel = page.getByRole('region', { name: 'Jadwal mingguan' });
+  await expect(weekPanel.getByRole('link', { name: 'Buka jadwal di SIAKAD' })).toHaveAttribute('href',
     'https://siakad.polinema.ac.id/mahasiswa/jadwal/index/gm/akademik');
   await page.screenshot({ path: info.outputPath('schedule.png'), fullPage: true });
-  await panel.getByText('Lihat jadwal mingguan').click();
-  await expect(panel.getByText('Kelas UJI-1 · 2026/2027 Ganjil')).toBeVisible();
-  await expect(panel.getByText('Algoritma')).toBeVisible();
-  await expect(panel.getByText('Basis Data')).toBeVisible();
+  await weekPanel.getByText('Lihat jadwal mingguan').click();
+  await expect(weekPanel.getByText('Kelas UJI-1 · 2026/2027 Ganjil')).toBeVisible();
+  await expect(weekPanel.getByText('Algoritma')).toBeVisible();
+  await expect(weekPanel.getByText('Basis Data')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: info.outputPath('schedule-expanded.png'), fullPage: true });
 
@@ -196,7 +217,7 @@ test('jadwal mingguan menampilkan kelas berikutnya, revisi, dan status data tera
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(panel.getByText('Hari ini · 10:30–12:00 WIB')).toBeVisible();
   await expect(panel.getByText('Lab A')).toHaveCount(0);
-  await expect(panel.locator('li').filter({ hasText: 'Pemrograman Web' })).toHaveCount(1);
+  await expect(weekPanel.locator('li').filter({ hasText: 'Pemrograman Web' })).toHaveCount(1);
 
   schedule.failed = true;
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -248,11 +269,13 @@ test('masuk, periksa tugas, perbarui, putuskan koneksi dan keluar', async ({ pag
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Masuk dengan SIAKAD' }).click();
   await expect(page.getByRole('heading', { name: 'Hari ini' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Praktikum struktur data' })).toHaveAttribute('href', 'https://lmsslc.polinema.ac.id/mod/assign/view.php?id=1');
+  await page.getByRole('button', { name: 'Praktikum struktur data' }).click();
+  await expect(page.getByRole('link', { name: 'Buka di Moodle' })).toHaveAttribute('href', 'https://lmsslc.polinema.ac.id/mod/assign/view.php?id=1');
+  await page.getByRole('button', { name: 'Praktikum struktur data' }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: info.outputPath('agenda.png'), fullPage: true });
-  await page.getByRole('button', { name: 'Semua tugas' }).click();
-  await page.getByLabel('Cari judul tugas').fill('Analisis');
+  await page.getByRole('button', { name: 'Semua aktivitas' }).click();
+  await page.getByLabel('Cari judul aktivitas').fill('Analisis');
   await expect(page.getByText('Sudah dikumpulkan', { exact: true }).last()).toBeVisible();
   await page.getByRole('button', { name: 'Perbarui sekarang' }).click();
   try {

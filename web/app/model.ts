@@ -44,9 +44,8 @@ export function nextMeeting(meetings: WeeklySchedule['meetings'], now: number) {
 }
 
 export const groups = ['Lewat tenggat', 'Hari ini', '7 hari ke depan', 'Setelah 7 hari', 'Tenggat perlu diperiksa', 'Tanpa tenggat tercantum'];
-export function group(task: Task, now: number) {
-  if (!task.due_text) return 5;
-  if (!task.due_at || !Number.isFinite(Date.parse(task.due_at))) return 4;
+export function group(task: Pick<Task, 'due_at' | 'due_text'>, now: number) {
+  if (!task.due_at || !Number.isFinite(Date.parse(task.due_at))) return task.due_text ? 4 : 5;
   const due = Date.parse(task.due_at);
   if (due < now) return 0;
   const days = wibDay(due) - wibDay(now);
