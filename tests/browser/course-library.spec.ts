@@ -35,7 +35,7 @@ test('materi kelas mengikuti urutan topik dan menemukan instruksi di halaman ter
   await course.getByRole('button', { name: 'Cek tugas dalam file' }).click();
   await expect(course.getByText('Halaman 18')).toBeVisible();
   await expect(course.getByText('Kumpulkan laporan pengujian.', { exact: false })).toBeVisible();
-  await expect(course.getByText('Tugas Moodle · Belum ada pengumpulan')).toBeVisible();
+  await expect(course.getByText('Tugas Moodle · Belum dikirim')).toBeVisible();
   const [download] = await Promise.all([page.waitForEvent('download'), course.getByRole('button', { name: 'Unduh file' }).click()]);
   expect(download.suggestedFilename()).toBe('Praktikum.pdf');
   await course.getByRole('button', { name: 'Lihat file folder' }).click();

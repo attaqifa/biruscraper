@@ -1,6 +1,6 @@
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import type { Meeting } from '../../src/schedule.ts';
-import { nextMeeting, stamp, weekdays, type ScheduleSnapshot } from './model';
+import { countdown, nextMeeting, stamp, weekdays, type ScheduleSnapshot } from './model';
 
 const scheduleUrl = 'https://siakad.polinema.ac.id/mahasiswa/jadwal/index/gm/akademik';
 const dayFormat = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'long', day: 'numeric', month: 'long' });
@@ -14,7 +14,22 @@ function MeetingDetails({ meeting }: { meeting: Meeting }) {
   </>;
 }
 
-export function WeeklySchedule({ schedule, now, connected, working }: {
+// A class on today's timeline, shown between tasks and quizzes in time order.
+export function MeetingRow({ meeting, start, end, now, tone }: { meeting: Meeting; start: number; end: number; now: number; tone?: number }) {
+  const phase = end <= now ? 'past' : start <= now ? 'live' : 'ahead';
+  const location = [meeting.room, meeting.lecturer].filter(Boolean).join(' · ');
+  return <li className={'task meeting ' + phase}>
+    <div><strong className="meeting-title">{meeting.title}</strong>
+      <small>{tone !== undefined && <i className={'course-dot tone-' + tone} aria-hidden="true"/>}Kuliah{location && ' · ' + location}</small></div>
+    <div className="deadline"><span className="meeting-time">{hours(meeting)}</span>
+      <small>{phase === 'past' ? 'Selesai' : phase === 'live' ? 'Sedang berlangsung' : 'Mulai ' + countdown(start - now)}</small></div>
+    <div>{meeting.link && phase !== 'past' && <a className="meeting-link" href={meeting.link} target="_blank" rel="noreferrer">
+      Buka kelas <ArrowUpRight size={14} aria-hidden="true"/></a>}</div>
+  </li>;
+}
+
+// Next class on a later day, plus schedule freshness, under today's timeline.
+export function ScheduleNote({ schedule, now, connected, working }: {
   schedule?: ScheduleSnapshot | null; now: number; connected: boolean; working: boolean;
 }) {
   const week = schedule?.week;
@@ -22,22 +37,14 @@ export function WeeklySchedule({ schedule, now, connected, working }: {
   const noSchedule = week ? 'SIAKAD menampilkan jadwal kosong.' : working ? 'Jadwal akan muncul setelah diperiksa.'
     : schedule?.failed ? 'Jadwal SIAKAD belum berhasil dibaca.' : connected ? 'Perbarui agenda untuk mengambil jadwal dari SIAKAD.'
       : 'Aktifkan sinkronisasi untuk mengambil jadwal dari SIAKAD.';
-
-  return <section className="schedule" aria-labelledby="schedule-heading">
-    <div className="schedule-overview">
-      <div>
-        <h2 id="schedule-heading">Kuliah berikutnya</h2>
-        {next ? <div className="schedule-next">
-          <strong>{next.meeting.title}</strong>
-          <p>{next.daysAway === 0 ? 'Hari ini' : next.daysAway === 1 ? 'Besok' : dayFormat.format(next.start)} · {hours(next.meeting)}</p>
-          <MeetingDetails meeting={next.meeting}/>
-        </div> : <p className="schedule-empty">{noSchedule}</p>}
-        {week && schedule.checked_at && (schedule.failed || !connected) && <p className="schedule-stale">
-          {schedule.failed ? 'Pembaruan jadwal gagal.' : 'Sinkronisasi jadwal berhenti.'} Data terakhir diperiksa {stamp(schedule.checked_at)}.
-        </p>}
-      </div>
-    </div>
-  </section>;
+  return <div className="schedule-note">
+    {next ? next.daysAway > 0 && <p className="next-class">Kuliah berikutnya <strong>{next.meeting.title}</strong>
+      {' · ' + (next.daysAway === 1 ? 'Besok' : dayFormat.format(next.start)) + ', ' + hours(next.meeting)}
+      {next.meeting.room && ' · ' + next.meeting.room}</p> : <p>{noSchedule}</p>}
+    {week && schedule.checked_at && (schedule.failed || !connected) && <p className="schedule-stale">
+      {schedule.failed ? 'Pembaruan jadwal gagal.' : 'Sinkronisasi jadwal berhenti.'} Data terakhir diperiksa {stamp(schedule.checked_at)}.
+    </p>}
+  </div>;
 }
 
 export function ScheduleDetails({ schedule }: { schedule?: ScheduleSnapshot | null }) {

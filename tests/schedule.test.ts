@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { SIAKAD } from '../src/campus.ts';
 import { parseSchedule } from '../src/schedule.ts';
-import { nextMeeting } from '../web/app/model.ts';
+import { countdown, nextMeeting, todayMeetings } from '../web/app/model.ts';
 
 const url = new URL(SIAKAD + '/mahasiswa/jadwal/index/gm/akademik/first_load/yes');
 const row = (day: string, time: string, code = 'MK01', title = 'Rekayasa Perangkat Lunak', link = '#') => '<tr>'
@@ -39,4 +39,19 @@ test('kelas berikutnya memakai hari WIB dan berpindah minggu setelah kelas terak
   assert.equal(nextMeeting(meetings, Date.parse('2026-11-29T17:30:00Z'))?.meeting.code, 'MK01');
   assert.equal(nextMeeting(meetings, Date.parse('2026-11-29T17:30:01Z'))?.meeting.code, 'MK02');
   assert.equal(nextMeeting(meetings, Date.parse('2026-12-04T02:30:00Z'))?.daysAway, 3);
+});
+
+test('kuliah hari ini memakai tanggal WIB walau masih hari sebelumnya di UTC', () => {
+  const meetings = parseSchedule(page(row('Senin', '00:30 - 02:00') + row('Jumat', '09:00 - 11:00', 'MK02')))!.meetings;
+  const [first, ...rest] = todayMeetings(meetings, Date.parse('2026-11-29T17:01:00Z'));
+  assert.equal(rest.length, 0);
+  assert.equal(new Date(first.start).toISOString(), '2026-11-29T17:30:00.000Z');
+  assert.equal(new Date(first.end).toISOString(), '2026-11-29T19:00:00.000Z');
+  assert.deepEqual(todayMeetings(meetings, Date.parse('2026-11-29T16:59:00Z')), []);
+});
+
+test('hitung mundur dibulatkan ke menit dan jam', () => {
+  assert.equal(countdown(45 * 60_000), '45 menit lagi');
+  assert.equal(countdown(59 * 60_000 + 1), '1 jam lagi');
+  assert.equal(countdown(150 * 60_000), '2 jam lagi');
 });

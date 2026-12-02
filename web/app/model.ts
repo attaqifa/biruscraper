@@ -2,8 +2,12 @@ import type { WeeklySchedule } from '../../src/schedule.ts';
 import type { Quiz } from '../../src/quizzes.ts';
 import type { Attendance, Krs } from '../../src/academics.ts';
 
+// One status vocabulary for tasks and quizzes: chips, filters, and the course library all read from here.
+export const statusLabels = {
+  submitted: 'Sudah dikirim', not_submitted: 'Belum dikirim', draft: 'Draf', in_progress: 'Sedang dikerjakan', unknown: 'Status belum diketahui',
+};
 export const submissionLabels = {
-  submitted: 'Sudah dikumpulkan', not_submitted: 'Belum ada pengumpulan', draft: 'Draf', unknown: 'Status belum diketahui',
+  submitted: statusLabels.submitted, not_submitted: statusLabels.not_submitted, draft: statusLabels.draft, unknown: statusLabels.unknown,
 };
 export type Task = { id: string; course_key: string; title: string; submission: keyof typeof submissionLabels;
   grading_text: string | null; due_text: string | null; due_at?: string | null; checked_at: string };
@@ -26,14 +30,30 @@ const wibDay = (ms: number) => Math.floor((ms + wibOffset) / dayMs);
 export const wibDate = (ms: number) => new Date(wibDay(ms) * dayMs).toISOString().slice(0, 10);
 export const weekdays = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 
+const wibWeekday = (day: number) => (new Date(day * dayMs).getUTCDay() + 6) % 7 + 1;
+const clockTime = (day: number, hhmm: string) => {
+  const [hour, minute] = hhmm.split(':').map(Number);
+  return day * dayMs - wibOffset + (hour * 60 + minute) * minuteMs;
+};
+
+export function todayMeetings(meetings: WeeklySchedule['meetings'], now: number) {
+  const today = wibDay(now);
+  return meetings.filter(meeting => meeting.weekday === wibWeekday(today))
+    .map(meeting => ({ meeting, start: clockTime(today, meeting.starts_at), end: clockTime(today, meeting.ends_at) }));
+}
+
+export function countdown(ms: number) {
+  const minutes = Math.ceil(ms / minuteMs);
+  return minutes < 60 ? minutes + ' menit lagi' : Math.floor(minutes / 60) + ' jam lagi';
+}
+
 export function nextMeeting(meetings: WeeklySchedule['meetings'], now: number) {
   const today = wibDay(now);
-  const weekday = (new Date(today * dayMs).getUTCDay() + 6) % 7 + 1;
+  const weekday = wibWeekday(today);
   let next: { meeting: WeeklySchedule['meetings'][number]; start: number; daysAway: number } | null = null;
   for (const meeting of meetings) {
-    const [hour, minute] = meeting.starts_at.split(':').map(Number);
     let daysAway = (meeting.weekday - weekday + 7) % 7;
-    let start = (today + daysAway) * dayMs - wibOffset + (hour * 60 + minute) * minuteMs;
+    let start = clockTime(today + daysAway, meeting.starts_at);
     if (start < now) {
       start += 7 * dayMs;
       daysAway += 7;

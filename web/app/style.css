@@ -3,7 +3,7 @@
 body{margin:0}
 h1,h2,p,ul{margin:0}
 h1,h2{letter-spacing:-.035em;line-height:1.12}
-h1{font-size:3rem;font-weight:670}
+h1{font-size:2.25rem;font-weight:670}
 h2{font-size:1.3rem;font-weight:650}
 p,small{color:var(--muted);line-height:1.55}
 svg{flex:none;stroke-width:1.75}
@@ -106,7 +106,7 @@ a{color:var(--blue);text-underline-offset:3px}
 .tabs button[aria-pressed=true]{color:var(--blue)}.tabs button[aria-pressed=true]:after{content:'';position:absolute;bottom:-1px;left:0;right:0;height:3px;background:var(--blue)}
 .tabs span,.day-group h2 span,.overdue summary span{font-size:.78rem;font-weight:650;background:#e4e9e9;padding:2px 7px;border-radius:5px;margin-left:5px;color:#435561}
 .filters{flex-wrap:wrap;gap:10px;margin:16px 0}.search{gap:7px;flex:1;min-width:130px;padding-left:11px;border:1px solid #aab7bc;background:white;border-radius:var(--radius);color:var(--muted)}.search input{border:0;width:100%;background:none}.filters select{max-width:100%}
-.day-group{margin:27px 0}.day-group h2{margin-bottom:9px;font-size:1.45rem}.day-group h2 span{vertical-align:middle}
+.day-group{margin:30px 0}.day-group h2{margin-bottom:8px;font-size:1.12rem}.day-group h2 span{vertical-align:middle}
 .rows,.courses{list-style:none;padding:0}
 .task{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(125px,.85fr) minmax(135px,.9fr);gap:16px;border-bottom:1px solid var(--line);padding:17px 0;align-items:start;font-size:.9rem;overflow-wrap:anywhere}
 .task-title{color:var(--ink);text-decoration:none;font-weight:680;font-size:1.01rem;line-height:1.35}.task-title svg{margin-left:4px;color:var(--blue);vertical-align:middle}.task-title:hover{text-decoration:underline;color:var(--blue)}
@@ -174,17 +174,13 @@ aside{background:#eef1ed;border-radius:12px;padding:20px}.aside-heading{gap:9px;
 .course-filter,.courses button{width:100%;text-align:left;border:none;background:none;padding:10px;border-radius:6px;overflow-wrap:anywhere}.course-filter{gap:7px;font-size:.85rem}.courses button{font-size:.88rem;line-height:1.4}.courses small{font-size:.77rem}.courses li{border-top:1px solid #d6deda}
 aside button[aria-pressed=true]{background:#dde6fa;color:var(--blue-dark)}aside button:hover{background:#e0e6e3}.empty{padding:46px 16px;text-align:center}.empty svg{color:var(--blue);margin-bottom:12px}.empty p{margin:9px auto 16px;max-width:46ch}.clear-filter{font-size:.85rem;margin:8px 0;color:var(--blue)}.mobile-course{display:none}
 @media(max-width:960px){.wrap{width:calc(100% - 48px)}.workspace{grid-template-columns:minmax(0,1fr) 200px;gap:20px}.task{gap:10px;grid-template-columns:minmax(0,1.3fr) minmax(110px,.8fr) minmax(105px,.8fr)}}
-@media(max-width:740px){.wrap{width:calc(100% - 36px)}.top-inner{min-height:58px}.top nav button{padding:7px 9px}.workspace{grid-template-columns:minmax(0,1fr)}.mobile-course{display:grid;margin-top:16px}.agenda{padding-top:24px}.page-heading{flex-wrap:wrap;margin-bottom:20px}.page-heading h1,.settings h1{font-size:2.5rem}.page-heading p{font-size:.86rem}.task{grid-template-columns:minmax(0,1fr) auto;gap:7px 10px}.task>div:first-child{grid-column:1/-1}.deadline{font-size:.85rem}.task>div:nth-child(3){max-width:165px}.login{grid-template-columns:1fr;margin:20px auto 32px;max-width:540px;min-height:0}.cover{flex-direction:row-reverse;align-items:center;gap:8px;padding:22px}.cover h2{font-size:1.8rem}.cover p{font-size:.84rem;line-height:1.4;margin-top:5px}.folio{width:80px;min-width:64px;flex:none;margin:6px 12px}.folio-lines{border-width:1.5px}.login-form{padding:24px}.login-form .title-icon{display:none}.settings{margin:25px 0}.empty{padding:30px 8px}.courses{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:4px 12px}}
+@media(max-width:740px){.wrap{width:calc(100% - 36px)}.top-inner{min-height:58px}.top nav button{padding:7px 9px}.workspace{grid-template-columns:minmax(0,1fr)}.mobile-course{display:grid;margin-top:16px}.agenda{padding-top:24px}.page-heading{flex-wrap:wrap;margin-bottom:20px}.page-heading h1,.settings h1{font-size:1.8rem}.page-heading p{font-size:.86rem}.task{grid-template-columns:minmax(0,1fr) auto;gap:7px 10px}.task>div:first-child{grid-column:1/-1}.deadline{font-size:.85rem}.task>div:nth-child(3){max-width:165px}.login{grid-template-columns:1fr;margin:20px auto 32px;max-width:540px;min-height:0}.cover{flex-direction:row-reverse;align-items:center;gap:8px;padding:22px}.cover h2{font-size:1.8rem}.cover p{font-size:.84rem;line-height:1.4;margin-top:5px}.folio{width:80px;min-width:64px;flex:none;margin:6px 12px}.folio-lines{border-width:1.5px}.login-form{padding:24px}.login-form .title-icon{display:none}.settings{margin:25px 0}.empty{padding:30px 8px}.courses{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:4px 12px}}
 @media(max-width:380px){.wrap{width:calc(100% - 24px)}.brand{font-size:1.1rem}.task{grid-template-columns:1fr}.top nav{gap:0}.cover{padding:16px}.folio{width:60px}}
 @media(max-width:480px){.schedule-overview{padding:15px 14px 6px;column-gap:16px}.schedule-week{padding:0 14px}.schedule-day li{grid-template-columns:1fr}.schedule-day li+li{margin-top:6px}}
 @media(max-width:520px){.top nav{gap:2px}.top nav svg{display:none}.top nav button{padding-inline:6px;font-size:.88rem}}
 .agent-token{white-space:pre-wrap;word-break:break-all;font-size:.8rem;background:#eef2f0;border-radius:6px;padding:12px;margin:10px 0 0;user-select:all}
 
 .agenda-refresh { display:inline-flex; align-items:center; gap:8px; color:var(--blue-dark); min-height:44px }
-.agenda > .schedule { margin-bottom:20px }
-.agenda > .schedule .schedule-overview { padding:12px 16px }
-.schedule-next { display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 16px; margin-top:3px }
-.schedule-next > strong { font-size:1.08rem }
 .agenda-filters { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:12px 0 }
 .agenda-filters select { max-width:100%; min-height:44px; font-size:.86rem }
 .activity-title { border:0; text-align:left; border-radius:3px; background:transparent; padding:6px 0; min-height:44px }
@@ -192,8 +188,8 @@ aside button[aria-pressed=true]{background:#dde6fa;color:var(--blue-dark)}aside 
 .activity-title[aria-expanded=true] svg { transform:rotate(180deg) }
 .activity .deadline small:first-child { margin:0 }
 .activity .deadline time { font-weight:650 }
-.activity .urgent, .activity .urgent small { color:#894410 }
-.verify-task { display:block; padding:6px 0; font-size:.85rem }
+.activity .urgent, .activity .urgent small { color:#9b2d24 }
+.verify-task { display:inline-flex; align-items:center; gap:3px; min-height:36px; font-size:.85rem }
 .verify-summary { min-height:44px; color:var(--blue-dark); text-align:left }
 .agenda-reference { min-width:0; overflow-wrap:anywhere; padding:0; background:transparent }
 .agenda-reference .schedule-reference { background:transparent; border:0; margin:0 }
@@ -207,11 +203,62 @@ aside button[aria-pressed=true]{background:#dde6fa;color:var(--blue-dark)}aside 
 @media (max-width:740px) {
   .activity { grid-template-columns:minmax(0,1fr); gap:4px }
   .activity .deadline { display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 6px }
-  .activity > div:nth-child(3) { max-width:none }
-  .agenda > .schedule .schedule-next { column-gap:10px }
-  .agenda .page-heading { gap:10px }
-  .agenda .page-heading:has(.agenda-refresh) { display:grid; grid-template-columns:1fr auto }
-  .agenda-refresh { position:relative; justify-content:center; width:44px }
-  .agenda-refresh span { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
-  .agenda-reference { border-top:1px solid var(--line); padding-top:12px }
+  .activity > div:nth-child(3) { max-width:none; display:flex; flex-wrap:wrap; align-items:center; gap:2px 10px }
+  .activity > div:nth-child(3) small { margin:0 }
+  .agenda-reference { border-top:1px solid var(--line); border-radius:0; padding-top:12px }
+}
+
+/* Agenda heading: title + refresh on one row, date and sync state underneath. */
+.agenda-heading { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:0 16px; margin:0 0 26px }
+.agenda-heading > p { grid-column:1/-1 }
+.sync-status { display:flex; align-items:flex-start; gap:7px; font-size:.86rem }
+.sync-status svg { margin-top:3px; color:var(--blue) }
+.sync-status.warn, .sync-status.warn svg { color:#783608 }
+
+/* One status vocabulary, coloured only where it asks for action. */
+.status.in_progress { background:#fff0cc; color:#745015 }
+.status.unknown { background:transparent; border:1px dashed #8a9aa5; color:#384b57 }
+.status.soon { background:#fbe4e1; color:#9e302b }
+.activity.done .activity-title { color:var(--muted) }
+.course-dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; vertical-align:1px; background:var(--tone) }
+.tone-0 { --tone:#1f8a80 } .tone-1 { --tone:#c98a1b } .tone-2 { --tone:#7a5cc7 }
+.tone-3 { --tone:#c4536b } .tone-4 { --tone:#2f86c9 } .tone-5 { --tone:#6f8a2b }
+
+/* Today: classes and deadlines on one rail, split by a "now" marker. */
+.today-head { display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 12px }
+.today-head p { font-size:.86rem }
+.timeline { position:relative; padding-left:24px }
+.timeline::before { content:''; position:absolute; left:4px; top:0; bottom:0; width:2px; background:var(--line) }
+.timeline > li { position:relative }
+.timeline > .task::before { content:''; position:absolute; left:-24px; top:34px; width:10px; height:10px; border-radius:50%; border:2px solid #8a9aa5; background:var(--paper) }
+.timeline > .meeting::before { border-color:var(--blue) }
+.timeline > .meeting.live::before { background:var(--blue) }
+.timeline > .meeting.past::before, .timeline > .done::before { border-color:#c3ced3 }
+.meeting-title { display:flex; align-items:center; min-height:44px; font-size:1.01rem; font-weight:680; line-height:1.35 }
+.meeting.past .meeting-title { color:var(--muted) }
+.meeting-time { font-weight:650 }
+.meeting.live .deadline small { color:var(--blue-dark); font-weight:650 }
+.meeting-link { display:inline-flex; align-items:center; gap:4px; min-height:44px; font-size:.88rem; font-weight:650 }
+.now-line { position:relative; display:flex; align-items:center; gap:10px; padding:8px 0; color:var(--blue-dark); font-size:.78rem; font-weight:700 }
+.now-line::before { content:''; position:absolute; left:-24px; top:50%; width:10px; height:10px; margin-top:-5px; border-radius:50%; background:var(--blue-dark) }
+.now-line::after { content:''; flex:1; height:1px; background:var(--blue) }
+.today-empty { padding:14px 0; border-bottom:1px solid var(--line); font-size:.9rem }
+.schedule-note { margin-top:10px }
+.schedule-note p { font-size:.86rem }
+.schedule-note strong { color:var(--ink); font-weight:650 }
+.schedule-note .schedule-stale { margin-top:2px; color:#783608 }
+
+/* Phones: the main menu becomes a bottom tab bar within thumb reach. */
+@media (max-width:600px) {
+  .top-inner:has(nav) { flex-wrap:nowrap; padding-block:0 }
+  .top nav { position:fixed; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); z-index:10; width:auto; gap:2px; padding:5px; background:var(--white); border:1px solid var(--line); border-radius:14px; box-shadow:0 6px 24px rgba(23,45,61,.12) }
+  .top nav button { flex:1; flex-direction:column; justify-content:center; gap:2px; min-height:52px; padding:4px 2px; font-size:.74rem; border-radius:10px }
+  .top nav svg { display:block; width:19px }
+  body:has(.top nav) { padding-bottom:calc(84px + env(safe-area-inset-bottom)) }
+  .agenda-heading h1 { font-size:1.6rem }
+  .agenda-refresh { padding:.55rem .8rem; font-size:.88rem }
+  .timeline { padding-left:20px }
+  .timeline > .task::before, .now-line::before { left:-20px }
+  .timeline > .task::before { top:30px }
+  .task { padding:13px 0 }
 }

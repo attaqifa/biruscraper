@@ -1,8 +1,6 @@
 import type { AgendaQuiz, Task } from './model';
 
 const availabilityLabels = { upcoming: 'Belum dibuka', open: 'Sedang dibuka', closed: 'Sudah ditutup', unknown: 'Akses perlu dicek' };
-export const attemptLabels = { submitted: 'Sudah dikerjakan', in_progress: 'Sedang dikerjakan',
-  not_submitted: 'Belum dikirim', unknown: 'Status belum diketahui' };
 
 export function quizActivity(quiz: AgendaQuiz, now: number) {
   let access = quiz.availability;
@@ -20,7 +18,7 @@ export function quizActivity(quiz: AgendaQuiz, now: number) {
 export function taskActivity(task: Task) {
   return {
     kind: 'task' as const, source: task, status: task.submission, due_at: task.due_at, due_text: task.due_text,
-    timing: 'Kumpulkan sebelum', archived: task.submission === 'submitted',
+    timing: 'Tenggat', archived: task.submission === 'submitted',
   };
 }
 

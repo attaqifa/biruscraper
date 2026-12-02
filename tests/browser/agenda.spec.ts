@@ -153,7 +153,7 @@ test('agenda kuis menampilkan WIB, tautan Moodle, dan riwayat yang bisa dibuka',
   await page.screenshot({ path: info.outputPath('quizzes.png'), fullPage: true });
   await expect(panel.getByRole('button', { name: 'Kuis normalisasi' })).toBeHidden();
   await panel.getByRole('button', { name: 'Semua aktivitas' }).click();
-  await expect(panel.getByText('Sudah dikerjakan')).toBeVisible();
+  await expect(panel.locator('.rows').getByText('Sudah dikirim')).toBeVisible();
 
   data.assignments[0].submission = 'unknown';
   data.quizzes![0].attempt = 'submitted';
@@ -185,7 +185,7 @@ test('riwayat kosong dan koneksi kedaluwarsa memberi tindakan yang sesuai', asyn
   await expect(page.getByRole('heading', { name: 'Masuk ke agenda' })).toBeVisible();
 });
 
-test('jadwal mingguan menampilkan kelas berikutnya, revisi, dan status data terakhir', async ({ page }, info) => {
+test('kuliah hari ini tampil di timeline beserta revisi dan status data terakhir', async ({ page }, info) => {
   await page.clock.setFixedTime(new Date('2026-11-30T01:00:00Z'));
   const meeting = (weekday: number, starts_at: string, ends_at: string, title: string, code: string, room: string | null = null) =>
     ({ weekday, starts_at, ends_at, code, title, room, lecturer: null, link: null });
@@ -199,9 +199,12 @@ test('jadwal mingguan menampilkan kelas berikutnya, revisi, dan status data tera
     courses: [], assignments: [], schedule };
   await page.route('**/api/member', route => route.fulfill({ json: data }));
   await page.goto('/');
-  const panel = page.getByRole('region', { name: 'Kuliah berikutnya' });
-  await expect(panel.locator('.schedule-next').getByText('Pemrograman Web')).toBeVisible();
-  await expect(panel.getByText('Hari ini · 09:30–11:00 WIB')).toBeVisible();
+  const today = page.getByRole('region', { name: 'Hari ini' });
+  const web = today.locator('.meeting').filter({ hasText: 'Pemrograman Web' });
+  await expect(web).toContainText('09:30–11:00 WIB');
+  await expect(web).toContainText('Mulai 1 jam lagi');
+  await expect(today.locator('.meeting').filter({ hasText: 'Algoritma' })).toContainText('Selesai');
+  await expect(today.locator('.timeline > li')).toHaveText([/Algoritma/, /Sekarang 08[.:]00 WIB/, /Pemrograman Web/]);
   const weekPanel = page.getByRole('region', { name: 'Jadwal mingguan' });
   await expect(weekPanel.getByRole('link', { name: 'Buka jadwal di SIAKAD' })).toHaveAttribute('href',
     'https://siakad.polinema.ac.id/mahasiswa/jadwal/index/gm/akademik');
@@ -215,14 +218,14 @@ test('jadwal mingguan menampilkan kelas berikutnya, revisi, dan status data tera
 
   week.meetings[1] = meeting(1, '10:30', '12:00', 'Pemrograman Web', 'MK02', 'Lab B');
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await expect(panel.getByText('Hari ini · 10:30–12:00 WIB')).toBeVisible();
-  await expect(panel.getByText('Lab A')).toHaveCount(0);
+  await expect(web).toContainText('10:30–12:00 WIB');
+  await expect(today.getByText('Lab A')).toHaveCount(0);
   await expect(weekPanel.locator('li').filter({ hasText: 'Pemrograman Web' })).toHaveCount(1);
 
   schedule.failed = true;
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await expect(panel.getByText('Pembaruan jadwal gagal.', { exact: false })).toBeVisible();
-  await expect(panel.getByText('Hari ini · 10:30–12:00 WIB')).toBeVisible();
+  await expect(today.getByText('Pembaruan jadwal gagal.', { exact: false })).toBeVisible();
+  await expect(web).toContainText('10:30–12:00 WIB');
 });
 
 test('masuk, periksa tugas, perbarui, putuskan koneksi dan keluar', async ({ page }, info) => {
@@ -276,7 +279,7 @@ test('masuk, periksa tugas, perbarui, putuskan koneksi dan keluar', async ({ pag
   await page.screenshot({ path: info.outputPath('agenda.png'), fullPage: true });
   await page.getByRole('button', { name: 'Semua aktivitas' }).click();
   await page.getByLabel('Cari judul aktivitas').fill('Analisis');
-  await expect(page.getByText('Sudah dikumpulkan', { exact: true }).last()).toBeVisible();
+  await expect(page.getByText('Sudah dikirim', { exact: true }).last()).toBeVisible();
   await page.getByRole('button', { name: 'Perbarui sekarang' }).click();
   try {
     await expect(page.getByRole('status')).toHaveText('Menunggu giliran.');
