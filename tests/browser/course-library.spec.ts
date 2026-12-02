@@ -48,3 +48,30 @@ test('materi kelas mengikuti urutan topik dan menemukan instruksi di halaman ter
   await expect(page.getByText('Belum ada isi yang bisa dibuka', { exact: false })).toBeVisible();
   await expect(course).toHaveCount(0);
 });
+test('setiap halaman punya URL sendiri sehingga tautan dan tombol kembali bekerja', async ({ page }) => {
+  const now = '2026-12-02T01:00:00Z';
+  const data: Snapshot = {
+    account: { connection: 'connected', sync: 'complete', last_complete_at: now, last_attempt_at: now },
+    courses: [{ course_key: 'moodle:10', name: 'Basis Data', state: 'complete', checked_at: now, last_complete_at: now },
+      { course_key: 'moodle:12', name: 'Pemrograman Web', state: 'complete', checked_at: now, last_complete_at: now }],
+    assignments: [],
+  };
+  await page.route('**/api/member', route => route.fulfill({ json: data }));
+  await page.route('**/api/course-content?*', route => route.fulfill({ json: { sections: [] } }));
+
+  await page.goto('/?view=materi&course=12');
+  await expect(page.getByRole('heading', { name: 'Materi & tugas' })).toBeVisible();
+  await expect(page.getByLabel('Mata kuliah')).toHaveValue('moodle:12');
+  await page.getByLabel('Mata kuliah').selectOption('moodle:10');
+  await expect(page).toHaveURL(/view=materi&course=10$/);
+  const menu = page.getByRole('navigation', { name: 'Menu utama' });
+  await menu.getByRole('button', { name: 'Akademik' }).click();
+  await expect(page).toHaveURL(/\?view=akademik$/);
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Materi & tugas' })).toBeVisible();
+  await expect(page.getByLabel('Mata kuliah')).toHaveValue('moodle:10');
+  await page.goForward();
+  await expect(page.getByRole('heading', { name: 'Akademik', level: 1 })).toBeVisible();
+  await menu.getByRole('button', { name: 'Agenda' }).click();
+  await expect(page).toHaveURL(/:3104\/$/);
+});

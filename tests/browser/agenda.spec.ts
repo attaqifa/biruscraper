@@ -177,7 +177,7 @@ test('riwayat kosong dan koneksi kedaluwarsa memberi tindakan yang sesuai', asyn
   await expect(page.getByRole('checkbox')).not.toBeChecked();
   data.account.connection = 'reconnect';
   data.account.sync = 'failed';
-  await page.reload();
+  await page.goto('/');
   await page.getByRole('button', { name: 'Hubungkan kembali' }).click();
   await expect(page.getByText('SIAKAD meminta verifikasi ulang.', { exact: false })).toBeVisible();
   signedIn = false;

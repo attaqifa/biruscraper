@@ -23,6 +23,15 @@ async function request(path: string, input?: object) {
 }
 const message = (e: unknown) => e instanceof ApiError ? e.message : 'Koneksi terputus. Periksa jaringan lalu coba lagi.';
 
+// Each view has its own URL (?view=…) so the back button and shared links land on the right page.
+type View = 'agenda' | 'materials' | 'academics' | 'settings';
+const slugs: Record<View, string> = { agenda: '', materials: 'materi', academics: 'akademik', settings: 'akun' };
+const viewFromUrl = () => {
+  const slug = new URLSearchParams(location.search).get('view');
+  return (Object.keys(slugs) as View[]).find(view => slug && slugs[view] === slug) ?? 'agenda';
+};
+const viewUrl = (view: View) => slugs[view] ? '?view=' + slugs[view] : location.pathname;
+
 function Brand() {
   return <span className="brand"><span className="mark" aria-hidden="true"><i/><i/><i/></span>Biruscraper</span>;
 }
@@ -54,7 +63,7 @@ function Cover() {
 export default function Page() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [loaded, setLoaded] = useState(false);
-  const [view, setView] = useState<'agenda' | 'materials' | 'academics' | 'settings'>('agenda');
+  const [view, setView] = useState<View>('agenda');
   const [confirmDisconnect, confirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -70,7 +79,7 @@ export default function Page() {
     } catch (e) {
       if (id !== sequence.current) return;
       if (e instanceof ApiError && (e.status === 401 || e.status === 404)) {
-        setSnapshot(null); setView('agenda'); confirm(false);
+        setSnapshot(null); confirm(false);
       } else setError(message(e));
     } finally { if (id === sequence.current) setLoaded(true); }
   }, []);
@@ -86,6 +95,12 @@ export default function Page() {
       document.removeEventListener('visibilitychange', recheck);
     };
   }, [load]);
+  useEffect(() => {
+    const sync = () => { setView(viewFromUrl()); confirm(false); };
+    sync();
+    window.addEventListener('popstate', sync);
+    return () => window.removeEventListener('popstate', sync);
+  }, []);
   const working = snapshot?.account.sync === 'queued' || snapshot?.account.sync === 'running';
   useEffect(() => {
     if (!working || workerFailed) return;
@@ -109,8 +124,8 @@ export default function Page() {
     setBusy(true); setError(''); ++sequence.current;
     try {
       await request('/api/member', input);
-      if (input.action === 'logout') { ++sequence.current; setSnapshot(null); setView('agenda'); }
-      else { if (input.action === 'link') setView('agenda'); await load(); }
+      if (input.action === 'logout') { ++sequence.current; setSnapshot(null); setView('agenda'); history.replaceState(null, '', viewUrl('agenda')); }
+      else { if (input.action === 'link') navigate('agenda'); await load(); }
       confirm(false); setWorkerFailed(false);
       return true;
     } catch (e) {
@@ -119,7 +134,10 @@ export default function Page() {
     } finally { setBusy(false); actionLock.current = false; }
   };
   const warning = error && <div role="alert" className="warning">{error}</div>;
-  const navigate = (next: typeof view) => { setView(next); confirm(false); };
+  function navigate(next: View) {
+    setView(next); confirm(false);
+    if (next !== viewFromUrl()) history.pushState(null, '', viewUrl(next));
+  }
   const disabled = busy || (working && !workerFailed);
   const refresh = () => action({ action: 'refresh' });
   return <><a href="#main" className="skip">Langsung ke konten</a><header className="top"><div className="wrap top-inner"><Brand/>

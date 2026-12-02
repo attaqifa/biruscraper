@@ -140,12 +140,12 @@ a{color:var(--blue);text-underline-offset:3px}
 .library-picker select{width:100%;font-weight:560}
 .course-contents-heading{display:flex;align-items:center;justify-content:space-between;gap:0 20px;flex-wrap:wrap;margin-bottom:16px}
 .course-contents-heading h2,.material-heading-text{min-width:0;overflow-wrap:anywhere}
-.material-section{margin:0 0 24px}
+.material-section{margin:0 0 24px;scroll-margin-top:16px}
 .material-section>h3{background:#eef1ed;border-radius:var(--radius);padding:11px 14px;margin:0;font-size:.95rem;font-weight:680;overflow-wrap:anywhere}
 .material-section>.material-source,.material-section>.material-evidence{margin-left:14px}
 .material-list,.material-files{list-style:none;padding:0;margin:0}
 .material-row{border-bottom:1px solid var(--line);padding:10px 14px 12px}
-.material-heading{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:10px;align-items:start}
+.material-heading{display:grid;grid-template-columns:32px minmax(0,1fr);gap:10px;align-items:start}
 .material-icon{display:grid;place-items:center;width:32px;height:32px;border-radius:var(--radius);background:#eef1ed;color:var(--muted)}
 .material-icon-task{background:var(--soft);color:var(--blue-dark)}
 .material-heading h4{margin:0;font-size:.96rem;line-height:1.35;font-weight:690;overflow-wrap:anywhere}
@@ -262,8 +262,26 @@ aside button[aria-pressed=true]{background:#dde6fa;color:var(--blue-dark)}aside 
   .task { padding:13px 0 }
 }
 
-/* Materi: task state matches the agenda; the per-row Moodle link steps back. */
+/* Materi: task state matches the agenda; the title is the Moodle link; actions read as quiet text. */
 .material-task { display:flex; align-items:center; flex-wrap:wrap; gap:4px 8px; margin-top:6px }
 .material-heading .material-task small { font-size:.8rem }
-.material-heading .material-source { color:var(--muted); text-decoration:none }
-.material-heading .material-source:hover { color:var(--blue); text-decoration:underline }
+.material-heading h4 a { color:inherit; text-decoration:none }
+.material-heading h4 a svg { margin-left:4px; vertical-align:-1px; color:var(--muted) }
+.material-heading h4 a:hover { color:var(--blue); text-decoration:underline }
+.material-heading h4 a:hover svg { color:var(--blue) }
+.material-actions { gap:0 18px }
+.material-actions button { min-height:44px; padding:0; border:0; background:none; color:var(--blue) }
+.material-actions button:hover { background:none; text-decoration:underline; text-underline-offset:3px }
+
+/* Desktop: topic outline rides along beside long course pages. */
+.topic-outline { display:none }
+@media (min-width:1100px) {
+  .course-library { max-width:none }
+  .course-library > .page-heading, .course-library > .library-feedback, .course-contents-heading { max-width:960px }
+  .course-body { display:grid; grid-template-columns:minmax(0,960px) minmax(180px,250px); gap:44px; align-items:start }
+  .topic-outline { display:block; position:sticky; top:24px; max-height:calc(100vh - 48px); overflow:auto; font-size:.86rem }
+  .topic-outline p { margin-bottom:6px; color:var(--muted); font-weight:650 }
+  .topic-outline ol { list-style:none; margin:0; padding:0; border-left:1px solid var(--line) }
+  .topic-outline a { display:block; padding:7px 0 7px 14px; color:var(--ink); text-decoration:none; line-height:1.4 }
+  .topic-outline a:hover { color:var(--blue); text-decoration:underline }
+}

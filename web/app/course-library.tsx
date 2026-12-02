@@ -128,11 +128,12 @@ function MaterialRow({ entry, course, task }: { entry: Material; course: string;
   return <li className="material-row">
     <div className="material-heading">
       <span className={`material-icon ${entry.kind === 'assign' ? 'material-icon-task' : ''}`}><Icon size={18} aria-hidden="true"/></span>
-      <div className="material-heading-text"><h4>{entry.title}</h4>
+      <div className="material-heading-text">
+        <h4>{entry.href ? <a href={entry.href} target="_blank" rel="noreferrer" aria-label={entry.title + ', buka di Moodle'}>
+          {entry.title}<ArrowUpRight size={14} aria-hidden="true"/></a> : entry.title}</h4>
         <small>{labels[entry.kind]}</small>
         {task && <TaskState task={task}/>}
       </div>
-      {entry.href && <a className="material-source" href={entry.href} target="_blank" rel="noreferrer">Moodle <ArrowUpRight size={15} aria-hidden="true"/></a>}
     </div>
     <div className="material-body">
       <Evidence hints={entry.hints} embedded={entry.embedded}/>
@@ -153,26 +154,37 @@ function CourseContents({ id, title, tasks }: { id: string; title: string; tasks
     <div className="course-contents-heading"><h2>{title}</h2><a className="material-source" href={courseUrl} target="_blank" rel="noreferrer">
       Buka kelas di Moodle <ArrowUpRight size={15} aria-hidden="true"/></a></div>
     {error ? <LoadProblem message={error} retry={retry}/> : !data ? <p className="library-feedback" role="status">Memuat daftar topik dari Moodle…</p> :
-      data.sections.length ? data.sections.map(section => <section className="material-section" key={section.id}>
+      data.sections.length ? <div className="course-body"><div>{data.sections.map((section, index) => <section className="material-section" id={'topik-' + index} key={section.id}>
         <h3>{section.title}</h3>
         <Evidence hints={section.hints} embedded={section.embedded}/>
         {!!section.items.length && <ol className="material-list">{section.items.map(entry => <MaterialRow entry={entry} course={id} key={entry.id}
           task={entry.kind === 'assign' ? byId.get(entry.id) : undefined}/>)}</ol>}
         {section.href && <a className="material-source" href={section.href} target="_blank" rel="noreferrer">Buka topik di Moodle <ArrowUpRight size={15} aria-hidden="true"/></a>}
-      </section>) : <p className="library-feedback">Belum ada isi yang bisa dibuka dari daftar topik kelas ini.</p>}
+      </section>)}</div>
+        {data.sections.length > 1 && <nav className="topic-outline" aria-label="Daftar topik"><p>Daftar topik</p>
+          <ol>{data.sections.map((section, index) => <li key={section.id}><a href={'#topik-' + index}>{section.title}</a></li>)}</ol></nav>}
+      </div> : <p className="library-feedback">Belum ada isi yang bisa dibuka dari daftar topik kelas ini.</p>}
   </section>;
 }
 
 export function CourseLibrary({ snapshot, openSettings }: { snapshot: Snapshot; openSettings: () => void }) {
-  const [selected, setSelected] = useState('');
+  // The chosen course lives in the URL (?course=…) so a shared or reloaded link reopens it.
+  const [selected, setSelected] = useState(() => 'moodle:' + new URLSearchParams(location.search).get('course'));
   const courses = snapshot.courses.filter(course => /^moodle:[1-9]\d{0,19}$/.test(course.course_key));
   const course = courses.find(entry => entry.course_key === selected) ?? courses[0];
+  function choose(key: string) {
+    setSelected(key);
+    const url = new URL(location.href);
+    url.searchParams.set('course', key.slice(7));
+    url.hash = '';
+    history.replaceState(null, '', url);
+  }
   return <div className="agenda course-library">
     <div className="page-heading"><div><h1>Materi &amp; tugas</h1><p>Ikuti urutan topik Moodle dan cek instruksi tugas di dalam materi.</p></div></div>
     {snapshot.account.connection !== 'connected' ? <div className="library-feedback">
       <p>Hubungkan akun SIAKAD untuk melihat isi kelas.</p><button type="button" onClick={openSettings}>Buka pengaturan akun</button>
     </div> : course ? <>
-      <label className="library-picker">Mata kuliah<select value={course.course_key} onChange={event => setSelected(event.target.value)}>
+      <label className="library-picker">Mata kuliah<select value={course.course_key} onChange={event => choose(event.target.value)}>
         {courses.map(entry => <option key={entry.course_key} value={entry.course_key}>{entry.name}</option>)}
       </select></label>
       <CourseContents key={course.course_key} id={course.course_key.slice(7)} title={course.name}
