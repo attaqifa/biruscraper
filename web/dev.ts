@@ -2,6 +2,8 @@ import { createServer } from 'node:http';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import next from 'next';
+import agent from '../api/agent.ts';
+import agentToken from '../api/agent-token.ts';
 import assignment from '../api/assignment.ts';
 import courseContent from '../api/course-content.ts';
 import member from '../api/member.ts';
@@ -13,7 +15,7 @@ const app = next({ dev: true, dir: 'web', webpack: true, hostname: 'localhost', 
 await app.prepare();
 const handle = app.getRequestHandler();
 const routes = new Map([['/api/member', member], ['/api/member-sync', sync], ['/api/assignment', assignment],
-  ['/api/course-content', courseContent]]);
+  ['/api/course-content', courseContent], ['/api/agent', agent], ['/api/agent-token', agentToken]]);
 createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', origin);
   const route = routes.get(url.pathname);

@@ -1,0 +1,77 @@
+import { openAssignmentContent } from '../src/assignments.ts';
+import { CampusAuthRequired, CampusSession, MOODLE } from '../src/campus.ts';
+import { readMaterialText } from '../src/material-tasks.ts';
+import { agentTokenHash } from '../src/m3/agent-token.ts';
+import { credentialVault } from '../src/m3/credentials.ts';
+import { reply } from '../src/m3/http.ts';
+import { supabaseStore } from '../src/m3/supabase.ts';
+
+const taskId = /^[1-9]\d{0,19}$/;
+const fileId = /^[A-Za-z0-9_-]{43}$/;
+const denied = () => reply(401, { error: 'Token agen tidak valid, sudah dicabut, atau kedaluwarsa. Buat token baru dari menu Akun.' });
+const expired = () => reply(409, { error: 'Sesi kampus berakhir. Hubungkan kembali akun SIAKAD dari menu Akun di dasbor.' });
+
+/** Read-only API for a local agent. Campus passwords and cookies stay on this server. */
+export function agentApi(env: NodeJS.ProcessEnv, database: typeof fetch = fetch, campus: typeof fetch = fetch) {
+  return async (request: Request): Promise<Response> => {
+    if (env.BIRUS_CAMPUS_LOGIN_ENABLED !== '1') return reply(404);
+    if (request.method !== 'GET') return reply(405);
+    const hash = agentTokenHash(request);
+    if (!hash) return denied();
+    const params = new URL(request.url).searchParams;
+    const op = params.get('op');
+    const id = params.get('id');
+    const file = params.get('file');
+
+    try {
+      const store = supabaseStore(env, database);
+      if (op === 'agenda') {
+        const snapshot = await store.rpc<object | null>('agent_snapshot', { p_token_hash: hash });
+        return snapshot ? reply(200, snapshot) : denied();
+      }
+      if ((op !== 'assignment' && op !== 'attachment') || !id || !taskId.test(id)
+        || (op === 'attachment' ? !file || !fileId.test(file) : file !== null)) return reply(400);
+
+      const access = await store.rpc<{ owner: string; connection: string; courseId: string | null; sealed: string | null } | null>(
+        'agent_assignment_access', { p_token_hash: hash, p_assignment_id: id });
+      if (!access) return denied();
+      if (!access.courseId || !taskId.test(access.courseId)) return reply(404, { error: 'Tugas ini tidak ada di agenda.' });
+      if (access.connection === 'reconnect') return expired();
+      if (access.connection !== 'connected' || !access.sealed) {
+        return reply(409, { error: 'Aktifkan sinkronisasi dari menu Akun agar instruksi dan lampiran bisa dibaca.' });
+      }
+      const signal = AbortSignal.any([request.signal, AbortSignal.timeout(50_000)]);
+      const credentials = credentialVault(env.BIRUS_CREDENTIAL_KEY ?? '').open(access.owner, access.sealed);
+      const session = new CampusSession(campus, signal);
+      const detail = await openAssignmentContent(session, credentials, id, access.courseId);
+      if (!detail) return reply(404, { error: 'Tugas ini sudah tidak tersedia di Moodle.' });
+      const link = `${MOODLE}/mod/assign/view.php?id=${id}`;
+      if (op === 'assignment') {
+        return reply(200, { id, link, instructions: detail.instructions,
+          attachments: detail.attachments.map(({ id, name }) => ({ id, name })) });
+      }
+
+      const attachment = detail.attachments.find(candidate => candidate.id === file);
+      if (!attachment) return reply(404, { error: 'Lampiran sudah dipindahkan atau tidak tersedia.' });
+      const upstream = await session.readAssignmentFile(attachment.url);
+      const disposition = upstream.headers.get('Content-Disposition') ?? '';
+      if (upstream.status !== 200 || !upstream.body
+        || (!/^attachment\b/i.test(disposition) && /^text\/html\b/i.test(upstream.headers.get('Content-Type') ?? ''))) {
+        await upstream.body?.cancel();
+        const location = URL.parse(upstream.headers.get('Location') ?? '', MOODLE);
+        if (upstream.status === 401 || (location?.origin === MOODLE && location.pathname === '/login/index.php')) return expired();
+        return upstream.status >= 500 ? reply(502, { error: 'Moodle gagal mengirim lampiran. Coba lagi.' })
+          : reply(404, { error: 'Lampiran sudah dipindahkan atau tidak tersedia.' });
+      }
+      const content = await readMaterialText(upstream, attachment.name, signal);
+      if (!content) return reply(415, { name: attachment.name, link,
+        error: 'Format ini belum bisa dibaca sebagai teks. Dukungan: PDF teks, DOCX, PPTX, TXT, MD, CSV.' });
+      return reply(200, { name: attachment.name, link, ...content });
+    } catch (error) {
+      if (error instanceof CampusAuthRequired) return expired();
+      return reply(503, { error: 'Data belum dapat diambil. Coba lagi.' });
+    }
+  };
+}
+
+export default { fetch: agentApi(process.env) };
