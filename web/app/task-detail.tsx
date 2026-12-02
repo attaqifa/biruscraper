@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { ArrowUpRight, Download } from 'lucide-react';
+import { saveDownload } from './download';
 import { stamp, type Task } from './model';
 
 type Attachment = { id: string; name: string };
@@ -39,14 +40,7 @@ export function TaskDetail({ task, href, openSettings }: { task: Task; href: str
     setDownloadError('');
     try {
       const response = await assignmentRequest(task.id, undefined, file.id);
-      const url = URL.createObjectURL(await response.blob());
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = file.name;
-      document.body.append(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      await saveDownload(response, file.name);
     } catch (error) {
       setDownloadError(error instanceof Error ? error.message : 'Lampiran belum berhasil diunduh. Coba lagi.');
     } finally {

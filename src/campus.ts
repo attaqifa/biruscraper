@@ -44,6 +44,20 @@ export class CampusSession {
       || !/^\/pluginfile\.php\/[1-9]\d*\/mod_assign\/(?:intro|introattachment|activityattachment)\/.+/.test(target.pathname)) {
       throw new CampusError('Alamat lampiran Moodle tidak valid.');
     }
+    return this.readMoodleAsset(target);
+  }
+
+  readCourseAsset(target: URL) {
+    const file = /^\/pluginfile\.php\/[1-9]\d*\/mod_(?:resource|folder|page)\/content\/.+/.test(target.pathname);
+    const resource = target.pathname === '/mod/resource/view.php'
+      && /^\?id=[1-9]\d{0,19}&redirect=1$/.test(target.search);
+    if (target.origin !== MOODLE || target.username || target.password || (!file && !resource)) {
+      throw new CampusError('Alamat file materi Moodle tidak valid.');
+    }
+    return this.readMoodleAsset(target);
+  }
+
+  private async readMoodleAsset(target: URL) {
     const cookie = await this.jar.getCookieString(target.href);
     return this.transport(target, {
       headers: cookie ? { Cookie: cookie } : undefined,

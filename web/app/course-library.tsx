@@ -1,0 +1,170 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { ArrowUpRight, BookOpen, ChevronDown, ClipboardList, Download, FileText, Folder, Link2, Search } from 'lucide-react';
+import type { CourseSection, Material, MaterialDetail, TaskHint } from '../../src/course-content.ts';
+import type { MaterialScan } from '../../src/material-tasks.ts';
+import { type Snapshot, type Task, stamp, submissionLabels } from './model';
+import { TaskDetail } from './task-detail';
+import { saveDownload } from './download';
+
+const labels = { assign: 'Tugas Moodle', resource: 'File', folder: 'Folder', url: 'Tautan', page: 'Halaman Moodle',
+  book: 'Buku Moodle', label: 'Catatan dosen', quiz: 'Kuis', other: 'Aktivitas Moodle' };
+const icons = { assign: ClipboardList, resource: FileText, folder: Folder, url: Link2, page: BookOpen, book: BookOpen,
+  label: FileText, quiz: ClipboardList, other: BookOpen };
+
+async function libraryRequest(params: Record<string, string>, signal: AbortSignal) {
+  const response = await fetch('/api/course-content?' + new URLSearchParams(params), { signal, cache: 'no-store' });
+  if (!response.ok) {
+    const result = await response.json().catch(() => null);
+    throw new Error(result?.error ?? 'Materi belum dapat diambil. Coba lagi.');
+  }
+  return response;
+}
+
+function useLibraryData<T>(course: string, item?: string) {
+  const [state, setState] = useState<{ data?: T; error?: string }>({});
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const request = new AbortController();
+    libraryRequest(item ? { course, item } : { course }, request.signal).then(result => result.json()).then(data => {
+      if (!request.signal.aborted) setState({ data });
+    }, error => {
+      if (!request.signal.aborted) setState({ error: error instanceof Error && !(error instanceof TypeError) ? error.message : 'Koneksi terputus. Coba lagi.' });
+    });
+    return () => request.abort();
+  }, [course, item, attempt]);
+  return { ...state, retry: () => { setState({}); setAttempt(attempt + 1); } };
+}
+
+function Evidence({ hints, embedded = [] }: { hints: TaskHint[]; embedded?: Material['embedded'] }) {
+  if (!hints.length && !embedded.length) return null;
+  return <div className="material-evidence">
+    {!!hints.length && <><strong>Kemungkinan instruksi tugas</strong>
+      {hints.map(({ text, location }, index) => <blockquote key={index}>
+        {location && <small>{location}</small>}<p>{text}</p>
+      </blockquote>)}</>}
+    {!!embedded.length && <ul>{embedded.map(link => <li key={link.href}>
+      <a href={link.href} target="_blank" rel="noreferrer">{link.title} <ArrowUpRight size={14} aria-hidden="true"/></a>
+    </li>)}</ul>}
+  </div>;
+}
+
+function LoadProblem({ message, retry }: { message: string; retry: () => void }) {
+  return <div className="library-feedback"><p role="alert">{message}</p><button type="button" onClick={retry}>Coba lagi</button></div>;
+}
+
+function CourseFile({ course, item, file, name }: { course: string; item: string; file: string; name?: string }) {
+  const [busy, setBusy] = useState<'download' | 'scan'>();
+  const [error, setError] = useState('');
+  const [scan, setScan] = useState<MaterialScan>();
+  const active = useRef<AbortController>(null);
+  useEffect(() => () => active.current?.abort(), []);
+
+  async function run(mode: 'download' | 'scan') {
+    if (active.current) return;
+    const request = new AbortController();
+    active.current = request;
+    setBusy(mode);
+    setError('');
+    try {
+      const result = await libraryRequest({ course, item, file, ...(mode === 'scan' ? { mode } : {}) }, request.signal);
+      if (mode === 'scan') setScan(await result.json());
+      else await saveDownload(result, name ?? 'materi');
+    } catch (problem) {
+      if (!request.signal.aborted) setError(problem instanceof Error && !(problem instanceof TypeError) ? problem.message : 'Koneksi terputus. Coba lagi.');
+    } finally {
+      active.current = null;
+      if (!request.signal.aborted) setBusy(undefined);
+    }
+  }
+
+  return <div className="course-file">
+    {name && <strong className="course-file-name">{name}</strong>}
+    <div className="material-actions">
+      <button type="button" disabled={!!busy} onClick={() => void run('download')}>
+        <Download size={16} aria-hidden="true"/>{busy === 'download' ? 'Mengunduh…' : 'Unduh file'}</button>
+      {(!name || /\.(?:pdf|docx|pptx)$/i.test(name)) && <button type="button" disabled={!!busy}
+        onClick={() => scan ? setScan(undefined) : void run('scan')} aria-expanded={!!scan}>
+        <Search size={16} aria-hidden="true"/>{busy === 'scan' ? 'Memeriksa…' : scan ? 'Tutup hasil' : 'Cek tugas dalam file'}</button>}
+    </div>
+    {busy === 'scan' && <p role="status" className="material-coverage">Membaca teks materi…</p>}
+    {error && <p role="alert" className="material-coverage">{error}</p>}
+    {scan && <div className="material-result" role="status"><p className="material-coverage">{scan.coverage}</p>
+      <Evidence hints={scan.hints}/>
+      {!!scan.hints.length || <p className="material-coverage">Belum ada instruksi tugas yang terdeteksi.</p>}
+    </div>}
+  </div>;
+}
+
+function OpenMaterial({ course, entry }: { course: string; entry: Material }) {
+  const { data, error, retry } = useLibraryData<MaterialDetail>(course, entry.id);
+  if (error) return <LoadProblem message={error} retry={retry}/>;
+  if (!data) return <p role="status" className="library-feedback">Memuat isi dari Moodle…</p>;
+  return <div className="material-open">
+    <Evidence hints={data.hints} embedded={data.embedded}/>
+    {data.files.length ? <ul className="material-files">{data.files.map(file => <li key={file.id}>
+      <CourseFile course={course} item={entry.id} file={file.id} name={file.name}/>
+    </li>)}</ul> : <p className="material-coverage">Tidak ada file terlampir. Buka di Moodle untuk membaca isi lengkap.</p>}
+  </div>;
+}
+
+function MaterialRow({ entry, course, task }: { entry: Material; course: string; task?: Task }) {
+  const [open, setOpen] = useState(false);
+  const Icon = icons[entry.kind];
+  const expandable = !!entry.href && (entry.kind === 'folder' || entry.kind === 'page' || !!task);
+  return <li className="material-row">
+    <div className="material-heading">
+      <span className={`material-icon ${entry.kind === 'assign' ? 'material-icon-task' : ''}`}><Icon size={18} aria-hidden="true"/></span>
+      <div className="material-heading-text"><h4>{entry.title}</h4>
+        <small>{labels[entry.kind]}{task && ` · ${submissionLabels[task.submission]}`}</small>
+        {task && (task.due_at || task.due_text) && <small>Tenggat {task.due_at ? stamp(task.due_at) : task.due_text}</small>}
+      </div>
+      {entry.href && <a className="material-source" href={entry.href} target="_blank" rel="noreferrer">Moodle <ArrowUpRight size={15} aria-hidden="true"/></a>}
+    </div>
+    <div className="material-body">
+      <Evidence hints={entry.hints} embedded={entry.embedded}/>
+      {entry.kind === 'resource' && entry.href && <CourseFile course={course} item={entry.id} file="main"/>}
+      {expandable && <button type="button" className="task-more" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {task ? 'Detail tugas' : entry.kind === 'folder' ? 'Lihat file folder' : 'Cek tugas dan lampiran'} <ChevronDown size={14} aria-hidden="true"/>
+      </button>}
+      {open && entry.href && (task ? <TaskDetail task={task} href={entry.href}/> : <OpenMaterial course={course} entry={entry}/>)}
+    </div>
+  </li>;
+}
+
+function CourseContents({ id, title, tasks }: { id: string; title: string; tasks: Task[] }) {
+  const { data, error, retry } = useLibraryData<{ sections: CourseSection[] }>(id);
+  const byId = new Map(tasks.map(task => [task.id, task]));
+  const courseUrl = `https://lmsslc.polinema.ac.id/course/view.php?id=${id}`;
+  return <section aria-label={title} className="course-contents">
+    <div className="course-contents-heading"><h2>{title}</h2><a className="material-source" href={courseUrl} target="_blank" rel="noreferrer">
+      Buka kelas di Moodle <ArrowUpRight size={15} aria-hidden="true"/></a></div>
+    {error ? <LoadProblem message={error} retry={retry}/> : !data ? <p className="library-feedback" role="status">Memuat daftar topik dari Moodle…</p> :
+      data.sections.length ? data.sections.map(section => <section className="material-section" key={section.id}>
+        <h3>{section.title}</h3>
+        <Evidence hints={section.hints} embedded={section.embedded}/>
+        {!!section.items.length && <ol className="material-list">{section.items.map(entry => <MaterialRow entry={entry} course={id} key={entry.id}
+          task={entry.kind === 'assign' ? byId.get(entry.id) : undefined}/>)}</ol>}
+        {section.href && <a className="material-source" href={section.href} target="_blank" rel="noreferrer">Buka topik di Moodle <ArrowUpRight size={15} aria-hidden="true"/></a>}
+      </section>) : <p className="library-feedback">Belum ada isi yang bisa dibuka dari daftar topik kelas ini.</p>}
+  </section>;
+}
+
+export function CourseLibrary({ snapshot, openSettings }: { snapshot: Snapshot; openSettings: () => void }) {
+  const [selected, setSelected] = useState('');
+  const courses = snapshot.courses.filter(course => /^moodle:[1-9]\d{0,19}$/.test(course.course_key));
+  const course = courses.find(entry => entry.course_key === selected) ?? courses[0];
+  return <div className="agenda course-library">
+    <div className="page-heading"><div><h1>Materi &amp; tugas</h1><p>Ikuti urutan topik Moodle dan cek instruksi tugas di dalam materi.</p></div></div>
+    {snapshot.account.connection !== 'connected' ? <div className="library-feedback">
+      <p>Hubungkan akun SIAKAD untuk melihat isi kelas.</p><button type="button" onClick={openSettings}>Buka pengaturan akun</button>
+    </div> : course ? <>
+      <label className="library-picker">Mata kuliah<select value={course.course_key} onChange={event => setSelected(event.target.value)}>
+        {courses.map(entry => <option key={entry.course_key} value={entry.course_key}>{entry.name}</option>)}
+      </select></label>
+      <CourseContents key={course.course_key} id={course.course_key.slice(7)} title={course.name}
+        tasks={snapshot.assignments.filter(task => task.course_key === course.course_key)}/>
+    </> : <p className="library-feedback">Mata kuliah yang tertaut ke Moodle muncul setelah sinkronisasi agenda.</p>}
+  </div>;
+}

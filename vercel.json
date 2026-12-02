@@ -5,6 +5,7 @@
   "functions": {
     "api/member.ts": { "maxDuration": 60 },
     "api/assignment.ts": { "maxDuration": 60 },
+    "api/course-content.ts": { "maxDuration": 60 },
     "api/member-sync.ts": { "maxDuration": 120 },
     "api/sync-worker.ts": { "maxDuration": 120 },
     "api/scheduled-sync.ts": {

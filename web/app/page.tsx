@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowRight, BookMarked, CalendarDays, ChevronLeft, Eye, EyeOff, GraduationCap, Layers2, LockKeyhole, Settings2 } from 'lucide-react';
 import { Agenda } from './agenda';
 import { Academics } from './academics';
+import { CourseLibrary } from './course-library';
 import { type Snapshot } from './model';
 
 class ApiError extends Error {
@@ -52,7 +53,7 @@ function Cover() {
 export default function Page() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [loaded, setLoaded] = useState(false);
-  const [view, setView] = useState<'agenda' | 'academics' | 'settings'>('agenda');
+  const [view, setView] = useState<'agenda' | 'materials' | 'academics' | 'settings'>('agenda');
   const [confirmDisconnect, confirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -123,6 +124,7 @@ export default function Page() {
   return <><a href="#main" className="skip">Langsung ke konten</a><header className="top"><div className="wrap top-inner"><Brand/>
     {snapshot && <nav aria-label="Menu utama">
       <button aria-current={view === 'agenda' ? 'page' : undefined} onClick={() => navigate('agenda')}><CalendarDays aria-hidden="true"/>Agenda</button>
+      <button aria-current={view === 'materials' ? 'page' : undefined} onClick={() => navigate('materials')}><BookMarked aria-hidden="true"/>Materi</button>
       <button aria-current={view === 'academics' ? 'page' : undefined} onClick={() => navigate('academics')}><GraduationCap aria-hidden="true"/>Akademik</button>
       <button aria-current={view === 'settings' ? 'page' : undefined} onClick={() => navigate('settings')}><Settings2 aria-hidden="true"/>Akun</button></nav>}
     {!snapshot && <span className="header-note"><BookMarked size={16}/> LMS Polinema</span>}</div></header>
@@ -138,7 +140,8 @@ export default function Page() {
             <><p>{snapshot.account.connection === 'reconnect' ? 'SIAKAD meminta verifikasi ulang. Masukkan akun yang sama untuk melanjutkan.' : 'Hubungkan akun untuk memperbarui agenda, presensi, dan KRS.'}</p>
               <Credentials link busy={busy} action={action}/></>}</section>
           <section><h2>Sesi perangkat</h2><p>Keluar mengakhiri sesi Biruscraper di perangkat ini.</p><button disabled={busy} onClick={() => action({ action: 'logout' })}>Keluar</button></section></section> :
-        <>{warning}{view === 'academics'
+        <>{warning}{view === 'materials' ? <CourseLibrary snapshot={snapshot} openSettings={() => navigate('settings')}/>
+          : view === 'academics'
           ? <Academics snapshot={snapshot} openSettings={() => navigate('settings')} refresh={refresh} disabled={disabled} retry={workerFailed}/>
           : <Agenda data={snapshot} openSettings={() => navigate('settings')} refresh={refresh} disabled={disabled} retry={workerFailed}/>}</>}
     </main></>;

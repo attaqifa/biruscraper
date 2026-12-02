@@ -68,7 +68,7 @@ a{color:var(--blue);text-underline-offset:3px}
 .academic-checked{margin-top:10px}
 .academic-source{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:.88rem;font-weight:650}
 @media(max-width:740px){.academics-grid{grid-template-columns:minmax(0,1fr);gap:24px}.attendance-table{font-size:.85rem}.attendance-table th,.attendance-table td{padding-inline:5px}}
-@media(max-width:360px){.top-inner:has(nav){flex-wrap:wrap;gap:4px;padding-block:8px}.top nav{width:100%}.top nav button{flex:1;justify-content:center}}
+@media(max-width:460px){.top-inner:has(nav){flex-wrap:wrap;gap:4px;padding-block:8px}.top nav{width:100%}.top nav button{flex:1;justify-content:center}}
 .notice,.warning{padding:14px 16px;border-radius:var(--radius);margin-bottom:18px;font-size:.92rem}.notice{background:#edf1fa;gap:8px}.warning{background:#fff0dd;color:#783608}.wrap>.warning{margin-top:16px}
 .schedule{margin-bottom:28px;border:1px solid var(--line);border-radius:12px;background:var(--white);overflow-wrap:anywhere}
 .schedule-overview{display:flex;justify-content:space-between;align-items:start;gap:8px 24px;padding:18px 20px;flex-wrap:wrap}
@@ -136,6 +136,39 @@ a{color:var(--blue);text-underline-offset:3px}
 .task-attachments button{display:flex;align-items:center;gap:8px;max-width:100%;min-height:44px;padding:6px 9px;color:var(--blue);font-size:.85rem;text-align:left;overflow-wrap:anywhere}
 .task-detail-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 12px;margin-top:8px}
 .task-detail-footer a{display:inline-flex;align-items:center;gap:4px;min-height:44px;font-size:.83rem}
+.course-library{max-width:960px}
+.library-picker{display:grid;gap:6px;max-width:460px;margin-bottom:26px;font-size:.85rem;font-weight:650}
+.library-picker select{width:100%;font-weight:560}
+.course-contents-heading{display:flex;align-items:center;justify-content:space-between;gap:0 20px;flex-wrap:wrap;margin-bottom:16px}
+.course-contents-heading h2,.material-heading-text{min-width:0;overflow-wrap:anywhere}
+.material-section{margin:0 0 24px}
+.material-section>h3{background:#eef1ed;border-radius:var(--radius) var(--radius) 0 0;padding:11px 14px;margin:0;font-size:.95rem;font-weight:680;overflow-wrap:anywhere}
+.material-section>.material-source,.material-section>.material-evidence{margin-left:14px}
+.material-list,.material-files{list-style:none;padding:0;margin:0}
+.material-row{border-bottom:1px solid var(--line);padding:10px 14px 12px}
+.material-heading{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:10px;align-items:start}
+.material-icon{display:grid;place-items:center;width:32px;height:32px;border-radius:var(--radius);background:#eef1ed;color:var(--muted)}
+.material-icon-task{background:var(--soft);color:var(--blue-dark)}
+.material-heading h4{margin:0;font-size:.96rem;line-height:1.35;font-weight:690;overflow-wrap:anywhere}
+.material-heading small{display:block;font-size:.78rem}
+.material-source{display:inline-flex;align-items:center;gap:4px;min-height:44px;font-size:.82rem;font-weight:620}
+.material-body{margin-left:42px;min-width:0}
+.material-body>.course-file,.material-open{margin-top:7px}
+.material-actions{display:flex;flex-wrap:wrap;gap:6px}
+.material-actions button{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:6px 9px;font-size:.82rem;color:var(--blue-dark)}
+.material-files li+li{border-top:1px solid var(--line)}
+.material-files li{padding:8px 0}
+.course-file-name{display:block;margin-bottom:6px;font-size:.85rem;overflow-wrap:anywhere}
+.material-coverage,.library-feedback{font-size:.86rem;line-height:1.5}
+.library-feedback,.material-coverage{margin:10px 0}
+.library-feedback button{margin-top:6px}
+.material-evidence{max-width:70ch;margin:8px 0;background:#fff3df;color:#644115;border-radius:var(--radius);padding:9px 11px;font-size:.84rem;overflow-wrap:anywhere}
+.material-evidence blockquote{margin:6px 0 0;padding:0}
+.material-evidence blockquote p,.material-evidence small{color:inherit;white-space:pre-line}
+.material-evidence small{font-weight:650}
+.material-evidence ul{list-style:none;padding:0}
+.material-evidence a{display:inline-flex;gap:5px;min-height:44px;align-items:center}
+@media(max-width:520px){.material-row{padding-inline:8px}.material-section>h3{padding-inline:8px}.material-body{margin-left:0}.material-source{font-size:.78rem}}
 .overdue{margin:18px 0;background:#fff3df;border-radius:var(--radius);color:#77461a}.overdue summary{padding:13px;gap:8px;list-style:none;font-size:.92rem;font-weight:660}.overdue summary::-webkit-details-marker{display:none}.overdue summary svg:last-child{margin-left:auto}.overdue[open] summary svg:last-child{transform:rotate(180deg)}.overdue .rows{padding:0 14px;background:var(--paper);color:var(--ink)}
 aside{background:#eef1ed;border-radius:12px;padding:20px}.aside-heading{gap:9px;margin-bottom:14px}.aside-heading svg{width:18px;color:var(--muted)}.aside-heading h2{font-size:1.12rem}
 .course-filter,.courses button{width:100%;text-align:left;border:none;background:none;padding:10px;border-radius:6px;overflow-wrap:anywhere}.course-filter{gap:7px;font-size:.85rem}.courses button{font-size:.88rem;line-height:1.4}.courses small{font-size:.77rem}.courses li{border-top:1px solid #d6deda}

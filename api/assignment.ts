@@ -1,7 +1,7 @@
 import { openAssignmentContent } from '../src/assignments.ts';
 import { CampusAuthRequired, CampusSession, MOODLE } from '../src/campus.ts';
 import { credentialVault } from '../src/m3/credentials.ts';
-import { reply } from '../src/m3/http.ts';
+import { downloadReply, reply } from '../src/m3/http.ts';
 import { sessionHash } from '../src/m3/session.ts';
 import { supabaseStore } from '../src/m3/supabase.ts';
 
@@ -52,11 +52,7 @@ export function assignmentApi(env: NodeJS.ProcessEnv, database: typeof fetch = f
         if (upstream.status >= 500) return reply(502, { error: 'Moodle gagal mengirim lampiran. Coba lagi.' });
         return unavailable();
       }
-      return new Response(upstream.body, { headers: {
-        'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
-        'Content-Type': 'application/octet-stream',
-        'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(attachment.name).replace(/['()*]/g, char => '%' + char.charCodeAt(0).toString(16))}`,
-      } });
+      return downloadReply(upstream.body, attachment.name);
     } catch (error) {
       if (error instanceof CampusAuthRequired) return expired();
       return reply(503, { error: 'Detail tugas belum dapat diambil dari Moodle. Coba lagi.' });

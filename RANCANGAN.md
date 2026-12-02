@@ -223,3 +223,10 @@ Beranda **Hari ini** menampilkan kelas berikutnya, tugas yang perlu dikerjakan, 
 - Buka **Detail tugas** pada kartu agenda untuk membaca instruksi dan memilih lampiran. Biruscraper memakai koneksi SIAKAD yang aktif untuk membuka tugas Moodle milik sesi tersebut dan mengirim file langsung ketika diminta.
 - Terapkan [migrasi akses lampiran](supabase/migrations/20261202104049_assignment_access.sql) sebelum merilis endpoint `/api/assignment`. Jalankan [uji akses dua akun](tests/sql/assignment-access.sql) pada PostgreSQL uji setelah seluruh migrasi terpasang.
 - Uji baca akun mahasiswa Polinema berhasil menampilkan instruksi dan mengunduh satu lampiran 215.665 byte dengan SHA-256 yang sama dengan file dari Moodle. Akses ke halaman kunci Web Services tidak tersedia untuk akun uji. Tugas khusus uji pengumpulan masih perlu dikonfirmasi sebelum tahap pengumpulan.
+
+## Materi dan tugas per mata kuliah · Milestone 2
+
+- Menu **Materi** membaca daftar topik kelas saat dibuka dan mempertahankan urutan aktivitas Moodle, termasuk tugas di antara materi. File dapat diunduh per item. Folder dapat dibuka untuk memilih file, dan tautan meneruskan pengguna ke sumber di Moodle.
+- **Cek tugas dalam file** mencari cuplikan di PDF yang punya teks, DOCX, dan PPTX hingga 12 MB. Untuk PDF dan PPTX panjang, pemeriksaan mengutamakan 24 halaman atau slide terakhir. Cuplikan menyertakan nomor halaman atau slide bila tersedia. PDF hasil pindai perlu dibaca dari file asli.
+- Uji baca mencocokkan urutan aktivitas pada delapan kelas Moodle Polinema. Satu unduhan materi 105.388 byte cocok dengan file sumber. Satu modul asli menghasilkan cuplikan kemungkinan instruksi di halaman 19 dan 20.
+- Terapkan [migrasi akses isi mata kuliah](supabase/migrations/20261202111550_course_content_access.sql) sebelum merilis endpoint `/api/course-content`. [Uji akses dua akun](tests/sql/course-content-access.sql) memeriksa kepemilikan kelas, pemutusan koneksi, dan pencabutan sesi.
