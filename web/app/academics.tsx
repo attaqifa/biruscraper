@@ -1,4 +1,4 @@
-import { ArrowUpRight, RefreshCw } from 'lucide-react';
+import { ArrowUpRight, CircleAlert, Clock3, RefreshCw } from 'lucide-react';
 import type { CourseAttendance } from '../../src/academics.ts';
 import { stamp, wibDate, type AcademicSnapshot, type Snapshot } from './model';
 
@@ -39,23 +39,26 @@ export function Academics({ snapshot, disabled, retry, openSettings, refresh }: 
   const krs = snapshot.academics?.krs;
   const connected = snapshot.account.connection === 'connected';
   const working = snapshot.account.sync === 'running' || snapshot.account.sync === 'queued';
+  const stopped = !working && snapshot.account.sync === 'failed';
   const today = wibDate(Date.now());
   const printStatus = krs?.data && (today < krs.data.print_starts_on ? 'Belum dibuka'
     : today > krs.data.print_ends_on ? 'Sudah berakhir' : 'Sedang dibuka');
   const term = snapshot.schedule?.week?.term ?? attendance?.data?.term ?? krs?.data?.term;
 
   return <div className="agenda academics">
-    <div className="page-heading">
-      <div><h1>Akademik</h1><p>{term ?? 'Presensi dan KRS dari SIAKAD'}</p></div>
-      <button className="primary" onClick={connected ? refresh : openSettings} disabled={disabled && connected}>
+    <div className="page-heading agenda-heading">
+      <h1>Akademik</h1>
+      <button className={connected ? 'agenda-refresh' : 'primary'} onClick={connected ? refresh : openSettings} disabled={disabled && connected}>
         <RefreshCw size={16} aria-hidden="true"/>
-        {connected ? retry ? 'Coba perbarui lagi' : working ? 'Memperbarui…' : 'Perbarui sekarang'
-          : snapshot.account.connection === 'reconnect' ? 'Hubungkan kembali' : 'Aktifkan sinkronisasi'}
+        <span>{connected ? retry ? 'Coba perbarui lagi' : working ? 'Memperbarui…' : 'Perbarui sekarang'
+          : snapshot.account.connection === 'reconnect' ? 'Hubungkan kembali' : 'Aktifkan sinkronisasi'}</span>
       </button>
+      <p>{term ?? 'Presensi dan KRS dari SIAKAD'}</p>
+      {(working || stopped) && <p role="status" className={'sync-status' + (stopped ? ' warn' : '')}>
+        {stopped ? <CircleAlert size={15} aria-hidden="true"/> : <Clock3 size={15} aria-hidden="true"/>}
+        <span>{working ? 'Pembaruan sedang berjalan.' : 'Pembaruan terhenti. Coba perbarui lagi.'}</span>
+      </p>}
     </div>
-    {(working || snapshot.account.sync === 'failed') && <p role="status" className="notice">
-      {working ? 'Pembaruan sedang berjalan.' : 'Pembaruan terhenti. Coba perbarui lagi.'}
-    </p>}
     <div className="academics-grid">
       <section className="attendance" aria-labelledby="attendance-heading">
         <h2 id="attendance-heading">Presensi</h2>

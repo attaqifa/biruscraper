@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, BookOpen, ChevronDown, ClipboardList, Download, FileText, Folder, Link2, Search } from 'lucide-react';
 import type { CourseSection, Material, MaterialDetail, TaskHint } from '../../src/course-content.ts';
 import type { MaterialScan } from '../../src/material-tasks.ts';
-import { type Snapshot, type Task, stamp, submissionLabels } from './model';
+import { type Snapshot, type Task, countdown, stamp, submissionLabels } from './model';
 import { TaskDetail } from './task-detail';
 import { saveDownload } from './download';
 
@@ -109,6 +109,18 @@ function OpenMaterial({ course, entry }: { course: string; entry: Material }) {
   </div>;
 }
 
+// Same status chip and under-24h countdown as the agenda, so a task reads alike in both places.
+function TaskState({ task }: { task: Task }) {
+  const left = task.due_at ? Date.parse(task.due_at) - Date.now() : NaN;
+  const soon = task.submission !== 'submitted' && left > 0 && left < 86_400_000;
+  const urgent = soon && task.submission === 'not_submitted';
+  return <div className="material-task">
+    {(task.due_at || task.due_text) && <small className={urgent ? 'urgent' : undefined}>
+      Tenggat {task.due_at ? stamp(task.due_at) : task.due_text}{soon && ' · ' + countdown(left)}</small>}
+    <span className={'status ' + task.submission + (urgent ? ' soon' : '')}>{submissionLabels[task.submission]}</span>
+  </div>;
+}
+
 function MaterialRow({ entry, course, task }: { entry: Material; course: string; task?: Task }) {
   const [open, setOpen] = useState(false);
   const Icon = icons[entry.kind];
@@ -117,8 +129,8 @@ function MaterialRow({ entry, course, task }: { entry: Material; course: string;
     <div className="material-heading">
       <span className={`material-icon ${entry.kind === 'assign' ? 'material-icon-task' : ''}`}><Icon size={18} aria-hidden="true"/></span>
       <div className="material-heading-text"><h4>{entry.title}</h4>
-        <small>{labels[entry.kind]}{task && ` · ${submissionLabels[task.submission]}`}</small>
-        {task && (task.due_at || task.due_text) && <small>Tenggat {task.due_at ? stamp(task.due_at) : task.due_text}</small>}
+        <small>{labels[entry.kind]}</small>
+        {task && <TaskState task={task}/>}
       </div>
       {entry.href && <a className="material-source" href={entry.href} target="_blank" rel="noreferrer">Moodle <ArrowUpRight size={15} aria-hidden="true"/></a>}
     </div>

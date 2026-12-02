@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowRight, BookMarked, CalendarDays, ChevronLeft, Eye, EyeOff, GraduationCap, Layers2, LockKeyhole, Settings2 } from 'lucide-react';
+import { ArrowRight, BookMarked, CalendarDays, Eye, EyeOff, GraduationCap, LockKeyhole, Settings2 } from 'lucide-react';
 import { AgentAccess } from './agent-access';
 import { Agenda } from './agenda';
 import { Academics } from './academics';
@@ -133,8 +133,8 @@ export default function Page() {
       {!loaded ? <p role="status" className="loading">Memeriksa sesi…</p> : !snapshot ?
         <section className="login"><Cover/><div className="login-form"><LockKeyhole className="title-icon"/><h1>Masuk ke agenda</h1><p>Gunakan akun SIAKAD Polinema milikmu.</p>
           {warning}<Credentials busy={busy} action={action}/></div></section> :
-        view === 'settings' ? <section className="settings"><button className="back" onClick={() => navigate('agenda')}><ChevronLeft/>Agenda</button>
-          <h1>Pengaturan akun</h1>{warning}<section><Layers2 className="title-icon"/><h2>Koneksi SIAKAD</h2>
+        view === 'settings' ? <section className="settings">
+          <h1>Pengaturan akun</h1>{warning}<section><h2>Koneksi SIAKAD</h2>
           {snapshot.account.connection === 'connected' ? <><p>Kredensial tersimpan secara terenkripsi untuk memperbarui agenda, presensi, dan KRS.</p>
             {confirmDisconnect ? <div className="confirm"><strong>Putuskan koneksi SIAKAD?</strong><p>Kredensial tersimpan akan dihapus dan pembaruan dihentikan. Data terakhir tetap bisa dibaca.</p><button className="danger" disabled={busy} onClick={() => action({ action: 'disconnect' })}>Ya, putuskan koneksi</button> <button onClick={() => confirm(false)}>Batal</button></div> :
               <button onClick={() => confirm(true)}>Putuskan koneksi</button>}</> :
