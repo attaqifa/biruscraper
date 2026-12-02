@@ -178,3 +178,4 @@ aside button[aria-pressed=true]{background:#dde6fa;color:var(--blue-dark)}aside 
 @media(max-width:380px){.wrap{width:calc(100% - 24px)}.brand{font-size:1.1rem}.task{grid-template-columns:1fr}.top nav{gap:0}.cover{padding:16px}.folio{width:60px}}
 @media(max-width:480px){.schedule-overview{padding:15px 14px 6px;column-gap:16px}.schedule-week{padding:0 14px}.schedule-day li{grid-template-columns:1fr}.schedule-day li+li{margin-top:6px}}
 @media(max-width:520px){.top nav{gap:2px}.top nav svg{display:none}.top nav button{padding-inline:6px;font-size:.88rem}}
+.agent-token{white-space:pre-wrap;word-break:break-all;font-size:.8rem;background:#eef2f0;border-radius:6px;padding:12px;margin:10px 0 0;user-select:all}

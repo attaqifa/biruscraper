@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, BookMarked, CalendarDays, ChevronLeft, Eye, EyeOff, GraduationCap, Layers2, LockKeyhole, Settings2 } from 'lucide-react';
+import { AgentAccess } from './agent-access';
 import { Agenda } from './agenda';
 import { Academics } from './academics';
 import { CourseLibrary } from './course-library';
@@ -139,6 +140,7 @@ export default function Page() {
               <button onClick={() => confirm(true)}>Putuskan koneksi</button>}</> :
             <><p>{snapshot.account.connection === 'reconnect' ? 'SIAKAD meminta verifikasi ulang. Masukkan akun yang sama untuk melanjutkan.' : 'Hubungkan akun untuk memperbarui agenda, presensi, dan KRS.'}</p>
               <Credentials link busy={busy} action={action}/></>}</section>
+          <AgentAccess request={request} message={message}/>
           <section><h2>Sesi perangkat</h2><p>Keluar mengakhiri sesi Biruscraper di perangkat ini.</p><button disabled={busy} onClick={() => action({ action: 'logout' })}>Keluar</button></section></section> :
         <>{warning}{view === 'materials' ? <CourseLibrary snapshot={snapshot} openSettings={() => navigate('settings')}/>
           : view === 'academics'
