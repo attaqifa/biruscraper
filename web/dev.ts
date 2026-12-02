@@ -1,5 +1,8 @@
 import { createServer } from 'node:http';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import next from 'next';
+import assignment from '../api/assignment.ts';
 import member from '../api/member.ts';
 import sync from '../api/member-sync.ts';
 
@@ -8,9 +11,10 @@ const origin = 'http://localhost:' + port;
 const app = next({ dev: true, dir: 'web', webpack: true, hostname: 'localhost', port });
 await app.prepare();
 const handle = app.getRequestHandler();
+const routes = new Map([['/api/member', member], ['/api/member-sync', sync], ['/api/assignment', assignment]]);
 createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', origin);
-  const route = url.pathname === '/api/member' ? member : url.pathname === '/api/member-sync' ? sync : null;
+  const route = routes.get(url.pathname);
   if (!route) return handle(req, res);
   try {
     const chunks: Buffer[] = [];
@@ -22,9 +26,15 @@ createServer(async (req, res) => {
     }
     const headers = new Headers();
     for (const [key, value] of Object.entries(req.headers)) if (typeof value === 'string') headers.set(key, value);
-    const response = await route.fetch(new Request(url, { method: req.method, headers,
+    const controller = new AbortController();
+    res.once('close', () => { if (!res.writableFinished) controller.abort(); });
+    const response = await route.fetch(new Request(url, { method: req.method, headers, signal: controller.signal,
       body: chunks.length ? Buffer.concat(chunks).toString() : undefined }));
     res.writeHead(response.status, Object.fromEntries(response.headers));
-    res.end(await response.text());
-  } catch { res.writeHead(503).end(); }
+    if (response.body) await pipeline(Readable.fromWeb(response.body as import('node:stream/web').ReadableStream), res);
+    else res.end();
+  } catch {
+    if (!res.headersSent && !res.destroyed) res.writeHead(503).end();
+    else res.destroy();
+  }
 }).listen(port, 'localhost', () => console.log(origin));

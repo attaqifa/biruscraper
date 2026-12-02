@@ -39,6 +39,18 @@ export class CampusSession {
     return this.read(SIAKAD + ATTENDANCE_DATA_PATH, new URLSearchParams({ idThnSem: semester }), true, signal);
   }
 
+  async readAssignmentFile(target: URL) {
+    if (target.origin !== MOODLE || target.username || target.password
+      || !/^\/pluginfile\.php\/[1-9]\d*\/mod_assign\/(?:intro|introattachment|activityattachment)\/.+/.test(target.pathname)) {
+      throw new CampusError('Alamat lampiran Moodle tidak valid.');
+    }
+    const cookie = await this.jar.getCookieString(target.href);
+    return this.transport(target, {
+      headers: cookie ? { Cookie: cookie } : undefined,
+      redirect: 'manual', signal: this.signal,
+    });
+  }
+
   async read(target: string, postForm?: URLSearchParams, ajaxMenu = false, requestSignal = this.signal): Promise<Page> {
     let url = campusUrl(target, SIAKAD);
     let form = postForm;

@@ -4,6 +4,7 @@
   "outputDirectory": "web/out",
   "functions": {
     "api/member.ts": { "maxDuration": 60 },
+    "api/assignment.ts": { "maxDuration": 60 },
     "api/member-sync.ts": { "maxDuration": 120 },
     "api/sync-worker.ts": { "maxDuration": 120 },
     "api/scheduled-sync.ts": {

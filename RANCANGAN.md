@@ -217,3 +217,9 @@ Beranda **Hari ini** menampilkan kelas berikutnya, tugas yang perlu dikerjakan, 
 
 - Tampilkan nilai yang sudah terlihat di SIAKAD dan ringkasan KHS per semester. Gunakan IPS atau IPK resmi jika tercantum dan sertakan tautan ke sumber. [Pedoman layanan akademik Polinema](https://helpakademik.polinema.ac.id/download/BUKU-PEDOMAN-LAYANAN-AKADEMIK.pdf)
 - **Selesai jika** nilai yang belum terbit, nilai E, dan semester yang berbeda tampil sesuai sumber, serta hasil uji dua akun menunjukkan data tetap pribadi.
+
+## Lampiran tugas · Milestone 1
+
+- Buka **Detail tugas** pada kartu agenda untuk membaca instruksi dan memilih lampiran. Biruscraper memakai koneksi SIAKAD yang aktif untuk membuka tugas Moodle milik sesi tersebut dan mengirim file langsung ketika diminta.
+- Terapkan [migrasi akses lampiran](supabase/migrations/20261202104049_assignment_access.sql) sebelum merilis endpoint `/api/assignment`. Jalankan [uji akses dua akun](tests/sql/assignment-access.sql) pada PostgreSQL uji setelah seluruh migrasi terpasang.
+- Uji baca akun mahasiswa Polinema berhasil menampilkan instruksi dan mengunduh satu lampiran 215.665 byte dengan SHA-256 yang sama dengan file dari Moodle. Akses ke halaman kunci Web Services tidak tersedia untuk akun uji. Tugas khusus uji pengumpulan masih perlu dikonfirmasi sebelum tahap pengumpulan.

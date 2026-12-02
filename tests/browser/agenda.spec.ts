@@ -1,6 +1,45 @@
 import { expect, test } from '@playwright/test';
 import type { Snapshot, Task } from '../../web/app/model.ts';
 
+test('detail tugas memuat instruksi, mengunduh lampiran, dan menampilkan kegagalan Moodle', async ({ page }, info) => {
+  const checked = '2026-11-30T01:00:00Z';
+  const data: Snapshot = {
+    account: { connection: 'connected', sync: 'complete', last_complete_at: checked, last_attempt_at: checked },
+    courses: [{ course_key: 'moodle:10', name: 'Basis Data', state: 'complete', checked_at: checked, last_complete_at: checked }],
+    assignments: [{ id: '21', course_key: 'moodle:10', title: 'Tugas normalisasi', submission: 'not_submitted',
+      due_at: null, due_text: null, grading_text: null, checked_at: checked }],
+  };
+  await page.route('**/api/member', route => route.fulfill({ json: data }));
+  let available = true;
+  await page.route('**/api/assignment?*', route => {
+    if (!new URL(route.request().url()).searchParams.has('file')) {
+      return route.fulfill({ json: { instructions: 'Buat diagram.\nSimpan hasil dalam PDF.',
+        attachments: [{ id: 'soal', name: 'Soal-normalisasi-basis-data-dan-kriteria-penilaian-tugas.pdf' }] } });
+    }
+    return available ? route.fulfill({ contentType: 'application/octet-stream', body: 'fixture PDF' })
+      : route.fulfill({ status: 404, json: { error: 'Lampiran sudah dipindahkan atau tidak tersedia.' } });
+  });
+  await page.goto('/');
+  const row = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Tugas normalisasi' }) });
+  const details = row.getByRole('button', { name: 'Detail tugas' });
+  await details.click();
+  await expect(details).toHaveAttribute('aria-expanded', 'true');
+  await expect(row.getByText('Buat diagram. Simpan hasil dalam PDF.')).toBeVisible();
+  const button = row.getByRole('button', { name: /^Unduh Soal/ });
+  await expect(button).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await row.screenshot({ path: info.outputPath('task-detail.png') });
+
+  const [download] = await Promise.all([page.waitForEvent('download'), button.click()]);
+  expect(download.suggestedFilename()).toBe('Soal-normalisasi-basis-data-dan-kriteria-penilaian-tugas.pdf');
+  expect(await download.failure()).toBeNull();
+  available = false;
+  await button.click();
+  await expect(row.getByRole('alert')).toHaveText('Lampiran sudah dipindahkan atau tidak tersedia.');
+  await details.click();
+  await expect(button).toBeHidden();
+});
+
 test('Akademik menampilkan durasi presensi, periode cetak, dan data terakhir', async ({ page }, info) => {
   const now = '2026-11-30T01:00:00Z';
   const term = '2026/2027 Ganjil';

@@ -19,7 +19,7 @@ input::placeholder{color:#64747e}
 a{color:var(--blue);text-underline-offset:3px}
 .wrap{width:min(1280px,calc(100% - 96px));margin:auto}
 .top{background:var(--white);border-bottom:1px solid var(--line)}
-.top-inner,.brand,.top nav,.header-note,.top nav button,.primary,.date,.aside-heading,.back,.notice,.course-filter,.tabs,.filters,.search,.status,.overdue summary,.task-more a{display:flex;align-items:center}
+.top-inner,.brand,.top nav,.header-note,.top nav button,.primary,.date,.aside-heading,.back,.notice,.course-filter,.tabs,.filters,.search,.status,.overdue summary{display:flex;align-items:center}
 .top-inner{min-height:70px;justify-content:space-between;gap:12px}
 .brand{gap:10px;font-size:1.26rem;font-weight:740;letter-spacing:-.04em}
 .mark{display:flex;align-items:center;justify-content:center;gap:2px;width:31px;height:31px;border-radius:8px;background:var(--blue);transform:rotate(-5deg)}
@@ -122,13 +122,26 @@ a{color:var(--blue);text-underline-offset:3px}
 .quiz-history[open] summary svg{transform:rotate(180deg)}
 .quiz-history .rows{border-top:1px solid var(--line)}
 .submitted{background:#e0f0e6;color:#295c3f}.draft{background:#fff0cc;color:#745015}
-.task-more{margin-top:5px;font-size:.8rem}.task-more summary{color:var(--muted);padding:4px 0}.task-more a{gap:4px;padding-block:6px}
+.task-more{display:flex;align-items:center;gap:5px;min-height:44px;padding:0;border:0;background:none;color:var(--blue);font-size:.83rem;text-align:left}
+.task-more:hover{background:none;text-decoration:underline;text-underline-offset:3px}
+.task-more[aria-expanded=true] svg{transform:rotate(180deg)}
+.task-detail{grid-column:1/-1;min-width:0;border-top:1px solid var(--line);padding:12px 0 0}
+.task-detail>h3{margin:12px 0 3px;font-size:.9rem;font-weight:680}
+.task-detail>h3:first-child{margin-top:0}
+.task-detail>p,.task-detail>button{font-size:.85rem}
+.task-detail>button{margin-top:8px}
+.task-instructions{max-width:70ch;white-space:pre-wrap}
+.task-attachments{display:grid;justify-items:start;gap:4px;list-style:none;padding:0}
+.task-attachments li{max-width:100%}
+.task-attachments button{display:flex;align-items:center;gap:8px;max-width:100%;min-height:44px;padding:6px 9px;color:var(--blue);font-size:.85rem;text-align:left;overflow-wrap:anywhere}
+.task-detail-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 12px;margin-top:8px}
+.task-detail-footer a{display:inline-flex;align-items:center;gap:4px;min-height:44px;font-size:.83rem}
 .overdue{margin:18px 0;background:#fff3df;border-radius:var(--radius);color:#77461a}.overdue summary{padding:13px;gap:8px;list-style:none;font-size:.92rem;font-weight:660}.overdue summary::-webkit-details-marker{display:none}.overdue summary svg:last-child{margin-left:auto}.overdue[open] summary svg:last-child{transform:rotate(180deg)}.overdue .rows{padding:0 14px;background:var(--paper);color:var(--ink)}
 aside{background:#eef1ed;border-radius:12px;padding:20px}.aside-heading{gap:9px;margin-bottom:14px}.aside-heading svg{width:18px;color:var(--muted)}.aside-heading h2{font-size:1.12rem}
 .course-filter,.courses button{width:100%;text-align:left;border:none;background:none;padding:10px;border-radius:6px;overflow-wrap:anywhere}.course-filter{gap:7px;font-size:.85rem}.courses button{font-size:.88rem;line-height:1.4}.courses small{font-size:.77rem}.courses li{border-top:1px solid #d6deda}
 aside button[aria-pressed=true]{background:#dde6fa;color:var(--blue-dark)}aside button:hover{background:#e0e6e3}.empty{padding:46px 16px;text-align:center}.empty svg{color:var(--blue);margin-bottom:12px}.empty p{margin:9px auto 16px;max-width:46ch}.clear-filter{font-size:.85rem;margin:8px 0;color:var(--blue)}.mobile-course{display:none}
 @media(max-width:960px){.wrap{width:calc(100% - 48px)}.workspace{grid-template-columns:minmax(0,1fr) 200px;gap:20px}.task{gap:10px;grid-template-columns:minmax(0,1.3fr) minmax(110px,.8fr) minmax(105px,.8fr)}}
-@media(max-width:740px){.wrap{width:calc(100% - 36px)}.top-inner{min-height:58px}.top nav button{padding:7px 9px}.workspace{grid-template-columns:minmax(0,1fr)}.mobile-course{display:grid;margin-top:16px}.agenda{padding-top:24px}.page-heading{flex-wrap:wrap;margin-bottom:20px}.page-heading h1,.settings h1{font-size:2.5rem}.page-heading p{font-size:.86rem}.task{grid-template-columns:minmax(0,1fr) auto;gap:7px 10px}.task>div:first-child{grid-column:1/-1}.deadline{font-size:.85rem}.task>div:last-child{max-width:165px}.login{grid-template-columns:1fr;margin:20px auto 32px;max-width:540px;min-height:0}.cover{flex-direction:row-reverse;align-items:center;gap:8px;padding:22px}.cover h2{font-size:1.8rem}.cover p{font-size:.84rem;line-height:1.4;margin-top:5px}.folio{width:80px;min-width:64px;flex:none;margin:6px 12px}.folio-lines{border-width:1.5px}.login-form{padding:24px}.login-form .title-icon{display:none}.settings{margin:25px 0}.empty{padding:30px 8px}.courses{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:4px 12px}}
+@media(max-width:740px){.wrap{width:calc(100% - 36px)}.top-inner{min-height:58px}.top nav button{padding:7px 9px}.workspace{grid-template-columns:minmax(0,1fr)}.mobile-course{display:grid;margin-top:16px}.agenda{padding-top:24px}.page-heading{flex-wrap:wrap;margin-bottom:20px}.page-heading h1,.settings h1{font-size:2.5rem}.page-heading p{font-size:.86rem}.task{grid-template-columns:minmax(0,1fr) auto;gap:7px 10px}.task>div:first-child{grid-column:1/-1}.deadline{font-size:.85rem}.task>div:nth-child(3){max-width:165px}.login{grid-template-columns:1fr;margin:20px auto 32px;max-width:540px;min-height:0}.cover{flex-direction:row-reverse;align-items:center;gap:8px;padding:22px}.cover h2{font-size:1.8rem}.cover p{font-size:.84rem;line-height:1.4;margin-top:5px}.folio{width:80px;min-width:64px;flex:none;margin:6px 12px}.folio-lines{border-width:1.5px}.login-form{padding:24px}.login-form .title-icon{display:none}.settings{margin:25px 0}.empty{padding:30px 8px}.courses{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:4px 12px}}
 @media(max-width:380px){.wrap{width:calc(100% - 24px)}.brand{font-size:1.1rem}.task{grid-template-columns:1fr}.top nav{gap:0}.cover{padding:16px}.folio{width:60px}}
 @media(max-width:480px){.schedule-overview{padding:15px 14px 6px;column-gap:16px}.schedule-week{padding:0 14px}.schedule-day li{grid-template-columns:1fr}.schedule-day li+li{margin-top:6px}}
 @media(max-width:520px){.top nav{gap:2px}.top nav svg{display:none}.top nav button{padding-inline:6px;font-size:.88rem}}

@@ -6,10 +6,12 @@ import { group, groups, stamp, submissionLabels, type Snapshot, type Task } from
 import { WeeklySchedule } from './weekly-schedule';
 import { QuizAgenda } from './quiz-agenda';
 import { AcademicCalendar } from './academic-calendar';
+import { TaskDetail } from './task-detail';
 
 const states = { complete: 'Sudah diperiksa', partial: 'Terbaca sebagian', failed: 'Belum berhasil diperiksa', unlinked: 'LMS belum tertaut' };
 const syncLabels = { idle: 'Menunggu pembaruan pertama', queued: 'Menunggu giliran', running: 'Sedang membaca kelas', complete: 'Pembaruan selesai', partial: 'Sebagian data tertunda', failed: 'Pembaruan terhenti' };
-function TaskRow({ task, course }: { task: Task; course: string }) {
+function TaskRow({ task, course, openSettings }: { task: Task; course: string; openSettings?: () => void }) {
+  const [expanded, setExpanded] = useState(false);
   const grading = task.grading_text;
   const grade = grading?.toLowerCase() === 'not graded' ? 'Belum dinilai' : grading?.toLowerCase() === 'graded' ? 'Sudah dinilai' : grading;
   const href = 'https://lmsslc.polinema.ac.id/mod/assign/view.php?id=' + encodeURIComponent(task.id);
@@ -18,7 +20,9 @@ function TaskRow({ task, course }: { task: Task; course: string }) {
       {task.due_text && !task.due_at && <small>Tenggat perlu diperiksa</small>}</div>
     <div><span className={'status ' + task.submission}>{task.submission === 'submitted' && <Check size={13}/>} {submissionLabels[task.submission]}</span>
       {grade && <small>{grade}</small>}
-      <details className="task-more"><summary>Detail tugas</summary><small>Diperiksa {stamp(task.checked_at)}</small><a href={href} target="_blank" rel="noreferrer">Buka di LMS <ArrowUpRight size={13}/></a></details></div></li>;
+      <button type="button" className="task-more" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        Detail tugas <ChevronDown aria-hidden="true" size={14}/>
+      </button></div>{expanded && <TaskDetail task={task} href={href} openSettings={openSettings}/>}</li>;
 }
 
 export function Agenda({ data, openSettings, refresh, disabled, retry }: { data: Snapshot; openSettings: () => void; refresh: () => void; disabled: boolean; retry: boolean }) {
@@ -40,7 +44,8 @@ export function Agenda({ data, openSettings, refresh, disabled, retry }: { data:
   const attemptStart = account.last_attempt_at ? Date.parse(account.last_attempt_at) : null;
   const completed = account.sync === 'running' && attemptStart !== null
     ? data.courses.filter(c => c.state === 'complete' && Date.parse(c.checked_at) >= attemptStart).length : 0;
-  const row = (t: Task) => <TaskRow key={t.id} task={t} course={names.get(t.course_key) ?? 'Mata kuliah'}/>;
+  const row = (t: Task) => <TaskRow key={t.id} task={t} course={names.get(t.course_key) ?? 'Mata kuliah'}
+    openSettings={connected ? undefined : openSettings}/>;
   const reset = () => { filterCourse(''); filterStatus(''); search(''); };
   const day = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'long', weekday: 'long' }).format(now);
   return <div className="agenda"><div className="date"><CalendarDays size={16}/>{day}</div>
