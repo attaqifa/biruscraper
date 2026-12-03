@@ -10,18 +10,19 @@ type Setup = { title?: string; how: string; label: string; code: (url: string, t
 
 const server = '<path-repo>/mcp/server.ts';
 const connector = (url: string, token: string) => `${url}/api/mcp?key=${token}`;
+const local = 'Codex dan Antigravity menjalankan penghubung kecil di komputer sendiri, jadi perlu salinan kode biruscraper. Ganti <path-repo> dengan folder salinan itu.';
 
 // Every Claude app shares one remote /api/mcp address; Codex and Antigravity still run the local stdio server.
 const clients: Record<'claude' | 'codex' | 'antigravity', { label: string; setups: Setup[] }> = {
   claude: { label: 'Claude', setups: [
     { title: 'claude.ai di web, HP, atau desktop', label: 'Alamat konektor', code: connector,
-      how: 'Buka Customize → Connectors → Add custom connector, tempel alamat ini, lalu pilih No sign in. Alamat ini berisi token: perlakukan seperti kata sandi.' },
-    { title: 'Claude Code', label: 'Terminal', how: 'Jalankan di terminal. Alamatnya sama dengan konektor di atas.',
+      how: 'Di Claude, buka Customize → Connectors → Add custom connector, tempel alamat ini, lalu pilih No sign in. Alamat ini memuat kunci akses, jadi jangan dibagikan: perlakukan seperti kata sandi.' },
+    { title: 'Claude Code', label: 'Perintah terminal', how: 'Jalankan sekali di terminal komputer yang memakai Claude Code. Alamatnya sama dengan konektor di atas.',
       code: (url, token) => `claude mcp add --transport http --scope user biruscraper "${connector(url, token)}"` },
   ] },
-  codex: { label: 'Codex', setups: [{ label: 'Terminal', how: 'Jalankan perintah ini di terminal.',
+  codex: { label: 'Codex', setups: [{ label: 'Perintah terminal', how: local + ' Jalankan perintah ini sekali di terminal.',
     code: (url, token) => `codex mcp add biruscraper --env BIRUS_URL=${url} --env BIRUS_AGENT_TOKEN=${token} -- node ${server}` }] },
-  antigravity: { label: 'Antigravity', setups: [{ label: 'Konfigurasi JSON', how: 'Buka Manage MCP Servers → View raw config, lalu gabungkan ke bagian mcpServers.',
+  antigravity: { label: 'Antigravity', setups: [{ label: 'Konfigurasi JSON', how: local + ' Di Antigravity, buka Manage MCP Servers → View raw config, lalu gabungkan ke bagian mcpServers.',
     code: (url, token) => JSON.stringify({ mcpServers: { biruscraper: { command: 'node', args: [server], env: { BIRUS_URL: url, BIRUS_AGENT_TOKEN: token } } } }, null, 2) }] },
 };
 type Client = keyof typeof clients;
@@ -79,24 +80,24 @@ export function AgentAccess({ request, message }: { request: Request; message: (
     {/* Decorative: the intro below names the same apps, so the heading's accessible name stays short. */}
     <span className="agent-logos" aria-hidden="true">{(Object.keys(clients) as Client[]).map(id =>
       <span key={id} title={clients[id].label}><img src={`/agents/${logos[id]}.svg`} alt="" width={16} height={16}/></span>)}</span></h2>
-    <p>Izinkan asisten AI, seperti Claude (web, HP, desktop, dan Claude Code), Codex, atau Antigravity, membaca agenda, instruksi, dan lampiran tugas. Aksesnya hanya baca; kata sandi dan cookie kampus tetap di server. Token berlaku 30 hari dan bisa dicabut kapan saja.</p>
+    <p>Hubungkan asisten AI seperti Claude, Codex, atau Antigravity agar bisa menjawab pertanyaan tentang agenda, instruksi, dan lampiran tugas. Asisten hanya bisa membaca: tidak bisa mengirim tugas atau mengubah data. Kata sandi dan sesi login kampus tetap di server dan tidak dibagikan. Asisten masuk dengan kunci akses yang berlaku 30 hari dan bisa dicabut kapan saja.</p>
     {error && <div role="alert" className="warning">{error}</div>}
-    {!status ? <p role="status">Memeriksa token…</p> : status.token ? <>
-      <p>Token aktif sejak {stamp(status.token.createdAt)}, berlaku sampai {stamp(status.token.expiresAt)}.</p>
-      <button disabled={busy} onClick={() => run('issue')}>Ganti token</button> <button className="danger" disabled={busy} onClick={() => run('revoke')}>Cabut token</button></> :
-      <button disabled={busy} onClick={() => run('issue')}>Buat token</button>}
+    {!status ? <p role="status">Memeriksa kunci akses…</p> : status.token ? <>
+      <p>Kunci akses aktif sejak {stamp(status.token.createdAt)}, berlaku sampai {stamp(status.token.expiresAt)}. Membuat kunci baru langsung menonaktifkan kunci lama.</p>
+      <button disabled={busy} onClick={() => run('issue')}>Ganti kunci akses</button> <button className="danger" disabled={busy} onClick={() => run('revoke')}>Cabut kunci akses</button></> :
+      <button disabled={busy} onClick={() => run('issue')}>Buat kunci akses</button>}
 
-    {/* The setup appears only right after a token is made: the one time the token itself can be shown. */}
+    {/* The setup appears only right after a key is made: the one time the key itself can be shown. */}
     {issued && <>
       <h3 id="agent-apps">Pasang di aplikasi</h3>
       <div className="tabs agent-clients" role="group" aria-labelledby="agent-apps">
         {(Object.keys(clients) as Client[]).map(id => <button key={id} type="button" aria-pressed={client === id} onClick={() => setClient(id)}>
           <img src={`/agents/${logos[id]}.svg`} alt="" width={18} height={18}/>{clients[id].label}</button>)}
       </div>
-      <p className="agent-fresh" role="status"><strong>Salin sekarang.</strong> Token tidak akan ditampilkan lagi.</p>
+      <p className="agent-fresh" role="status"><strong>Salin sekarang.</strong> Kunci akses tidak akan ditampilkan lagi.</p>
       {clients[client].setups.map(item => <div key={client + item.label} className="agent-step">
         {item.title && <strong>{item.title}</strong>}
-        <p>{item.how}</p>
+        <p>{slots(item.how)}</p>
         <Snippet key={issued} label={item.label} text={item.code(location.origin, issued)}/>
       </div>)}
     </>}

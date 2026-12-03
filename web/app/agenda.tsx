@@ -56,6 +56,7 @@ function ActivityRow({ item, course, tone, now, openSettings }: {
     <div><span className={chip.className}>{chip.label}</span>
       {item.kind === 'quiz' && item.timing !== 'Buka' && <small>{item.access}</small>}
       {grade && <small>{grade.toLowerCase() === 'not graded' ? 'Belum dinilai' : grade.toLowerCase() === 'graded' ? 'Sudah dinilai' : grade}</small>}
+      {item.status === 'submitted' && <small>Diperiksa {timeLabel(item.source.checked_at, now)}</small>}
       <a className="row-moodle" href={href} target="_blank" rel="noreferrer" aria-label={(verify ? 'Cek ' : 'Buka ') + item.source.title + ' di Moodle'}>
         {verify ? 'Cek di Moodle' : 'Moodle'}<ArrowUpRight size={13} aria-hidden="true"/></a></div>
     {expanded && task && <TaskDetail task={task} href={href} openSettings={openSettings}/>}
@@ -139,6 +140,10 @@ export function Agenda({ data, openSettings, refresh, disabled, retry }: { data:
     affected.length > 0 && 'Data belum lengkap untuk ' + affected.map(c => c.name).join(', ') + '.',
     account.connection === 'reconnect' && 'Hubungkan kembali akun SIAKAD.',
   ].filter(Boolean).join(' ');
+  // Recent submissions stay in view as a positive confirmation instead of silently dropping off the list.
+  const sent = all ? [] : selected.filter(item => item.status === 'submitted' && item.due_at
+    && Date.parse(item.due_at) > now - dayMs && Date.parse(item.due_at) - now < 7 * dayMs)
+    .sort((a, b) => Date.parse(a.due_at!) - Date.parse(b.due_at!));
   const next = activities.filter(item => !item.archived && item.timing !== 'Buka' && item.status !== 'submitted'
     && item.due_at && Date.parse(item.due_at) > now).sort((a, b) => Date.parse(a.due_at!) - Date.parse(b.due_at!))[0];
 
@@ -169,11 +174,13 @@ export function Agenda({ data, openSettings, refresh, disabled, retry }: { data:
         const unsent = items.filter(item => item.status === 'not_submitted').length;
         return n === 0 ? <details key={label} className="overdue" open={unsent > 0}><summary>{heading}{unsent > 0 && <small>{unsent} belum dikirim</small>}<ChevronDown size={16} aria-hidden="true"/></summary><ul className="rows">{items.map(row)}</ul></details> :
           <section key={label} className="day-group"><h2>{heading}</h2><ul className="rows">{items.map(row)}</ul></section>;
-      })}{!filtered.length && empty}</>}
+      })}{!filtered.length && empty}
+      {!!sent.length && <section className="day-group sent-group"><h2>Sudah dikirim<span>{sent.length}</span></h2>
+        <p>Tenggat dalam 24 jam terakhir atau 7 hari ke depan, menurut pemeriksaan terakhir Moodle.</p><ul className="rows">{sent.map(row)}</ul></section>}</>}
     </section><aside className="agenda-reference" aria-label="Referensi akademik">
       <ScheduleDetails schedule={data.schedule} tones={tones}/><AcademicCalendar now={now}/>
-      {!!courses.length && <details className="course-checks"><summary>Status mata kuliah<ChevronDown size={16} aria-hidden="true"/></summary><ul className="courses">{courses.map(c => <li key={c.course_key}>
-        <strong><CourseDot tone={tones.key(c.course_key)}/>{c.name}</strong><small>{states[c.state]}</small>{c.quiz_scan_complete === false && <small>Pemeriksaan kuis belum lengkap</small>}
-        {c.state !== 'complete' && c.last_complete_at && <small>Terakhir lengkap {stamp(c.last_complete_at)}</small>}</li>)}</ul></details>}
+      {!!courses.length && <section className="course-checks" aria-labelledby="course-checks-heading"><h2 id="course-checks-heading">Pemeriksaan Moodle</h2><ul className="courses">{courses.map(c => <li key={c.course_key}>
+        <strong><CourseDot tone={tones.key(c.course_key)}/>{c.name}</strong><small>{states[c.state]} · {timeLabel(c.checked_at, now)}</small>{c.quiz_scan_complete === false && <small>Pemeriksaan kuis belum lengkap</small>}
+        {c.state !== 'complete' && c.last_complete_at && <small>Terakhir lengkap {stamp(c.last_complete_at)}</small>}</li>)}</ul></section>}
     </aside></div></div>;
 }

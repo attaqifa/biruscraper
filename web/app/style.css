@@ -55,7 +55,7 @@ a.primary{display:inline-flex;vertical-align:middle;border:1px solid var(--fill)
 .attendance-table th,.attendance-table td{padding:11px 8px;border-bottom:1px solid var(--line);text-align:right}
 .attendance-table th:first-child{padding-left:0;text-align:left;width:54%}
 .attendance-table thead th{color:var(--muted);font-size:.84rem}
-.attendance-table tbody th{font-weight:620}
+.attendance-table tbody th{font-weight:620}.attendance-table td{overflow-wrap:normal}
 .attendance-table tfoot th,.attendance-table tfoot td{font-weight:700;border-bottom:0}
 .academic-krs dl>div:first-child{padding-top:4px}
 .academic-krs dl{margin:10px 0 0}
@@ -104,7 +104,7 @@ a.primary{display:inline-flex;vertical-align:middle;border:1px solid var(--fill)
 .tabs button[aria-pressed=true]{color:var(--blue)}.tabs button[aria-pressed=true]:after{content:'';position:absolute;bottom:-1px;left:0;right:0;height:3px;background:var(--blue)}
 .tabs span,.day-group h2 span,.overdue summary span{font-size:.78rem;font-weight:650;background:var(--chip);padding:2px 7px;border-radius:5px;margin-left:5px;color:var(--chip-ink)}
 .filters{flex-wrap:wrap;gap:10px;margin:16px 0}.search{gap:7px;flex:1;min-width:130px;padding-left:11px;border:1px solid var(--field-line);background:var(--surface);border-radius:var(--radius);color:var(--muted)}.search input{border:0;width:100%;background:none}.filters select{max-width:100%}
-.day-group{margin:30px 0}.day-group h2{margin-bottom:8px;font-size:1.12rem}.day-group h2 span{vertical-align:middle}
+.day-group{margin:30px 0}.sent-group p{margin:0 0 8px;color:var(--muted);font-size:.86rem;max-width:65ch}.day-group h2{margin-bottom:8px;font-size:1.12rem}.day-group h2 span{vertical-align:middle}
 .rows,.courses{list-style:none;padding:0}
 .task{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(125px,.85fr) minmax(135px,.9fr);gap:16px;border-bottom:1px solid var(--line);padding:17px 0;align-items:start;font-size:.9rem;overflow-wrap:anywhere}
 .task-title{color:var(--ink);text-decoration:none;font-weight:680;font-size:1.01rem;line-height:1.35}.task-title svg{margin-left:4px;color:var(--blue);vertical-align:middle}.task-title:hover{color:var(--blue)}.nowrap{white-space:nowrap}
@@ -209,9 +209,8 @@ aside button[aria-pressed=true]{background:var(--soft);color:var(--blue-dark)}as
 .agenda-reference .academic-calendar { margin:8px 0 0 }
 .agenda-reference .academic-calendar-overview, .agenda-reference .academic-calendar-groups,
 .agenda-reference .academic-calendar-holidays .rows { grid-template-columns:1fr }
-.course-checks summary { display:flex; align-items:center; gap:6px; min-height:44px; padding:6px 0; color:var(--blue-dark); font-weight:650; list-style:none }
-.course-checks summary::-webkit-details-marker { display:none }
-.course-checks[open] summary svg { transform:rotate(180deg) }
+.course-checks { margin-top:22px }
+.course-checks h2 { font-size:1.08rem; margin-bottom:3px }
 .course-checks li { padding:8px 0 }
 .course-checks small { display:block }
 @media (max-width:740px) {

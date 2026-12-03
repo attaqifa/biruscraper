@@ -61,11 +61,11 @@ test('Akademik menampilkan durasi presensi, periode cetak, dan data terakhir', a
   await expect(menu.getByRole('button', { name: 'Akademik' })).toHaveAttribute('aria-current', 'page');
   const attendance = page.getByRole('region', { name: 'Presensi' });
   const krs = page.getByRole('region', { name: 'Kartu Rencana Studi' });
-  await expect(attendance.getByRole('row', { name: /Basis Data/ })).toContainText('0:50');
-  await expect(attendance.getByRole('row', { name: /Total/ })).toContainText('1:20');
+  await expect(attendance.getByRole('row', { name: /Basis Data/ })).toContainText('50 mnt');
+  await expect(attendance.getByRole('row', { name: /Total/ })).toContainText('1 jam 20 mnt');
   await expect(attendance.getByRole('link', { name: 'Buka presensi di SIAKAD' })).toHaveAttribute('href',
     'https://siakad.polinema.ac.id/mahasiswa/presensi/index/gm/akademik');
-  await expect(krs.getByText('Belum dapat dikonfirmasi')).toBeVisible();
+  await expect(krs.getByText('Periode cetak')).toBeVisible();
   await expect(krs.getByText('Sudah berakhir')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   expect(await menu.evaluate(nav => nav.getBoundingClientRect().right <= document.documentElement.clientWidth - 10)).toBeTruthy();
@@ -139,7 +139,7 @@ test('agenda kuis menampilkan WIB, tautan Moodle, dan riwayat yang bisa dibuka',
   await expect(panel.getByText('Sedang dikerjakan')).toBeVisible();
   await expect(panel.getByText('Belum dibuka')).toBeVisible();
   await expect(panel.getByText('Status belum diketahui')).toHaveCount(0);
-  await expect(panel.locator('.activity-title')).toHaveText(['Kuis indeks dan kueri', 'Tugas normalisasi', 'Kuis transaksi basis data']);
+  await expect(panel.locator('.activity-title')).toHaveText(['Kuis indeks dan kueri', 'Tugas normalisasi', 'Kuis transaksi basis data', 'Kuis normalisasi']);
   await panel.getByRole('button', { name: 'Kuis transaksi basis data' }).click();
   await expect(panel.getByText(/Tuesday, 1 December/)).toBeVisible();
   await panel.getByRole('button', { name: 'Kuis transaksi basis data' }).click();
@@ -152,7 +152,11 @@ test('agenda kuis menampilkan WIB, tautan Moodle, dan riwayat yang bisa dibuka',
   await expect(page.getByRole('button', { name: 'Tugas normalisasi' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: info.outputPath('quizzes.png'), fullPage: true });
-  await expect(panel.getByRole('button', { name: 'Kuis normalisasi' })).toBeHidden();
+  // A submission whose deadline just passed stays visible as a confirmation, apart from the to-do groups.
+  const sent = panel.locator('.sent-group');
+  await expect(sent.getByRole('heading', { name: /Sudah dikirim/ })).toBeVisible();
+  await expect(sent.getByRole('button', { name: 'Kuis normalisasi' })).toBeVisible();
+  await expect(sent.getByText('Diperiksa 08.00 WIB')).toBeVisible();
   await panel.getByRole('button', { name: 'Semua aktivitas' }).click();
   await expect(panel.locator('.rows').getByText('Sudah dikirim')).toBeVisible();
 
@@ -162,7 +166,8 @@ test('agenda kuis menampilkan WIB, tautan Moodle, dan riwayat yang bisa dibuka',
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await panel.getByRole('button', { name: 'Perlu dicek' }).click();
   await expect(page.getByRole('status')).toContainText('Data belum lengkap untuk Basis Data');
-  await expect(panel.getByRole('button', { name: 'Kuis indeks dan kueri' })).toHaveCount(0);
+  await expect(panel.locator('.day-group:not(.sent-group), .overdue').getByRole('button', { name: 'Kuis indeks dan kueri' })).toHaveCount(0);
+  await expect(sent.getByRole('button', { name: 'Kuis indeks dan kueri' })).toBeVisible();
   await panel.getByRole('button', { name: 'Status 1 tugas belum diketahui' }).click();
   await expect(panel.locator('.activity-title')).toHaveText(['Tugas normalisasi']);
   await expect(panel.getByRole('link', { name: 'Cek Tugas normalisasi di Moodle' })).toHaveAttribute('href', /assign\/view\.php\?id=21$/);

@@ -19,7 +19,7 @@ async function request(path: string, input?: object) {
     ...(input ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) } : {}) });
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
-    throw new ApiError(response.status, error.error ?? (response.status === 404 ? 'Layanan akun belum diaktifkan pada lingkungan ini.' : 'Permintaan belum berhasil. Silakan coba lagi.'));
+    throw new ApiError(response.status, error.error ?? (response.status === 404 ? 'Layanan ini sedang tidak tersedia. Coba lagi beberapa saat lagi.' : 'Permintaan belum berhasil. Silakan coba lagi.'));
   }
   return response.status === 204 ? null : response.json();
 }
