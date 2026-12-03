@@ -10,6 +10,13 @@ const taskId = /^[1-9]\d{0,19}$/;
 const fileId = /^[A-Za-z0-9_-]{43}$/;
 const denied = () => reply(401, { error: 'Token agen tidak valid, sudah dicabut, atau kedaluwarsa. Buat token baru dari menu Akun.' });
 const expired = () => reply(409, { error: 'Sesi kampus berakhir. Hubungkan kembali akun SIAKAD dari menu Akun di dasbor.' });
+const limited = (retryAt?: string) => {
+  const minutes = Math.min(10, Math.max(1, Math.ceil((Date.parse(retryAt ?? '') - Date.now()) / 60_000) || 10));
+  const response = reply(429, { error: `Batas baca Moodle tercapai (10 tugas atau lampiran baru per 10 menit) agar akun SIAKAD tetap aman. `
+    + `Coba lagi dalam ${minutes} menit. Yang sudah pernah dibaca tetap bisa dibuka.` });
+  response.headers.set('Retry-After', String(minutes * 60));
+  return response;
+};
 
 /** Read-only API for a local agent. Campus passwords and cookies stay on this server. */
 export function agentApi(env: NodeJS.ProcessEnv, database: typeof fetch = fetch, campus: typeof fetch = fetch) {
@@ -40,6 +47,18 @@ export function agentApi(env: NodeJS.ProcessEnv, database: typeof fetch = fetch,
       if (access.connection !== 'connected' || !access.sealed) {
         return reply(409, { error: 'Aktifkan sinkronisasi dari menu Akun agar instruksi dan lampiran bisa dibaca.' });
       }
+      // Reuse a recent read when possible; otherwise each campus read takes one slot of the member's window.
+      const key = op === 'attachment' ? file! : '';
+      const read = await store.rpc<{ cached?: object; allowed?: boolean; retryAt?: string } | null>('agent_read',
+        { p_token_hash: hash, p_assignment_id: id, p_file_id: key });
+      if (!read) return denied();
+      if (read.cached) return reply(200, read.cached);
+      if (!read.allowed) return limited(read.retryAt);
+      const save = async (body: object) => {
+        await store.rpc('agent_save_read', { p_token_hash: hash, p_assignment_id: id, p_file_id: key, p_body: body }).catch(() => {});
+        return reply(200, body);
+      };
+
       const signal = AbortSignal.any([request.signal, AbortSignal.timeout(50_000)]);
       const credentials = credentialVault(env.BIRUS_CREDENTIAL_KEY ?? '').open(access.owner, access.sealed);
       const session = new CampusSession(campus, signal);
@@ -47,7 +66,7 @@ export function agentApi(env: NodeJS.ProcessEnv, database: typeof fetch = fetch,
       if (!detail) return reply(404, { error: 'Tugas ini sudah tidak tersedia di Moodle.' });
       const link = `${MOODLE}/mod/assign/view.php?id=${id}`;
       if (op === 'assignment') {
-        return reply(200, { id, link, instructions: detail.instructions,
+        return save({ id, link, instructions: detail.instructions,
           attachments: detail.attachments.map(({ id, name }) => ({ id, name })) });
       }
 
@@ -66,7 +85,7 @@ export function agentApi(env: NodeJS.ProcessEnv, database: typeof fetch = fetch,
       const content = await readMaterialText(upstream, attachment.name, signal);
       if (!content) return reply(415, { name: attachment.name, link,
         error: 'Format ini belum bisa dibaca sebagai teks. Dukungan: PDF teks, DOCX, PPTX, TXT, MD, CSV.' });
-      return reply(200, { name: attachment.name, link, ...content });
+      return save({ name: attachment.name, link, ...content });
     } catch (error) {
       if (error instanceof CampusAuthRequired) return expired();
       return reply(503, { error: 'Data belum dapat diambil. Coba lagi.' });

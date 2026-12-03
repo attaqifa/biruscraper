@@ -9,6 +9,7 @@
     "api/course-content.ts": { "maxDuration": 60 },
     "api/agent.ts": { "maxDuration": 60 },
     "api/agent-token.ts": { "maxDuration": 15 },
+    "api/mcp.ts": { "maxDuration": 60 },
     "api/telegram.ts": { "maxDuration": 15 },
     "api/telegram-link.ts": { "maxDuration": 15 },
     "api/member-sync.ts": { "maxDuration": 120 },

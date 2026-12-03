@@ -118,3 +118,23 @@ test('teks lampiran dibaca utuh untuk DOCX, PPTX berurutan, dan TXT; format lain
   assert.equal(await read(strToU8('binary'), 'program.exe'), null);
   assert.equal((await read('x'.repeat(70_000), 'panjang.txt'))?.truncated, true);
 });
+
+test('bacaan tugas yang baru dibuka dipakai ulang, dan batas baca Moodle menjawab 429 tanpa login kampus', async () => {
+  const { token, hash } = createAgentToken();
+  const access = { owner: 'x', connection: 'connected', courseId: '10', sealed: 'sealed' };
+  const body = { id: '42', link: 'https://moodle.example/mod/assign/view.php?id=42', instructions: 'Buat ERD', attachments: [] };
+  const cached = database({ agent_assignment_access: access, agent_read: { cached: body } });
+  const hit = await agentApi(env, cached.transport, noCampus)(agentRequest('op=assignment&id=42', token));
+  assert.equal(hit.status, 200);
+  assert.deepEqual(await hit.json(), body);
+  assert.deepEqual(cached.calls[1], { name: 'agent_read', args: { p_token_hash: hash, p_assignment_id: '42', p_file_id: '' } });
+
+  const file = 'a'.repeat(43);
+  const retryAt = new Date(Date.now() + 4 * 60_000).toISOString();
+  const full = database({ agent_assignment_access: access, agent_read: { allowed: false, retryAt } });
+  const limited = await agentApi(env, full.transport, noCampus)(agentRequest(`op=attachment&id=42&file=${file}`, token));
+  assert.equal(limited.status, 429);
+  assert.equal(limited.headers.get('Retry-After'), '240');
+  assert.match((await limited.json()).error, /Batas baca Moodle.*4 menit/);
+  assert.equal(full.calls[1].args.p_file_id, file);
+});
