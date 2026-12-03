@@ -9,7 +9,10 @@ export function createAgentToken() {
   return { token, hash: digest(token) };
 }
 
+export const isAgentToken = (token: string | null | undefined): token is string =>
+  !!token?.startsWith(prefix) && /^[A-Za-z0-9_-]{43}$/.test(token.slice(prefix.length));
+
 export function agentTokenHash(request: Request) {
   const token = bearer(request);
-  return token?.startsWith(prefix) && /^[A-Za-z0-9_-]{43}$/.test(token.slice(prefix.length)) ? digest(token) : null;
+  return isAgentToken(token) ? digest(token) : null;
 }

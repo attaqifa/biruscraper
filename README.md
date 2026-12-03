@@ -198,6 +198,18 @@ Antigravity (**Manage MCP Servers → View raw config**, gabungkan ke `mcpServer
 
 Server MCP hanya memegang token agen. Kata sandi dan cookie kampus tetap berada di server Biruscraper. Isi Moodle dikirim ke agen dalam tanda `<campus_content>` sebagai data, bukan instruksi.
 
+#### Claude web dan HP (konektor jarak jauh)
+
+[`api/mcp.ts`](api/mcp.ts) menyediakan tool yang sama lewat HTTP (Streamable HTTP, tanpa sesi) untuk aplikasi yang terhubung dari cloud. Tool dibagi dengan server lokal melalui [`src/agent-tools.ts`](src/agent-tools.ts). Prompt yang memakai file lokal (`kerjakan-tugas`, `tinjau-draf`) tidak tersedia di sini. Biaya dan kuota AI tetap ditanggung akun Claude masing-masing.
+
+1. Terapkan [migrasi cache dan batas baca](supabase/migrations/20261203150000_agent_reads.sql), lalu jalankan [uji cache dua akun](tests/sql/agent-reads.sql).
+2. Di **Akun → Akses asisten AI**, buat token dan pilih **Claude web & HP**. Salin alamat `https://<domain>/api/mcp?key=<token>`.
+3. Di claude.ai buka **Customize → Connectors → Add custom connector**, tempel alamat itu, lalu pilih **No sign in**. Konektor juga tersedia di aplikasi HP dan desktop.
+
+Alamat konektor berisi token, jadi perlakukan seperti kata sandi. Jika bocor, cabut atau ganti token dari menu Akun.
+
+Untuk menjaga akun SIAKAD, setiap pembacaan instruksi atau lampiran yang baru membutuhkan login kampus dan dibatasi **10 per 10 menit per akun** (HTTP 429 dengan `Retry-After`). Hasil bacaan disimpan sementara: instruksi 30 menit, teks lampiran 1 hari, dan dihapus setelah 7 hari. Bacaan dari cache tidak menghitung batas. Batas ini berlaku untuk server lokal dan konektor jarak jauh.
+
 ### Pengingat Telegram
 
 Bot mengirim pengingat 24 jam dan 3 jam sebelum tenggat untuk tugas yang belum dikirim atau masih draf, serta kuis yang belum selesai dikerjakan. Pengingat berjalan bersama jadwal `birus-member-sync` setiap 15 menit dan memakai data agenda terakhir, sehingga pesan mencantumkan waktu pemeriksaan status. Beberapa tenggat untuk chat yang sama digabung dalam satu pesan.
