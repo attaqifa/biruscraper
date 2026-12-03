@@ -1,3 +1,4 @@
+import { courseContentApi } from './course-content.ts';
 import { openAssignmentContent } from '../src/assignments.ts';
 import { CampusAuthRequired, CampusSession, MOODLE } from '../src/campus.ts';
 import { readMaterialText } from '../src/material-tasks.ts';
@@ -12,7 +13,7 @@ const denied = () => reply(401, { error: 'Token agen tidak valid, sudah dicabut,
 const expired = () => reply(409, { error: 'Sesi kampus berakhir. Hubungkan kembali akun SIAKAD dari menu Akun di dasbor.' });
 const limited = (retryAt?: string) => {
   const minutes = Math.min(10, Math.max(1, Math.ceil((Date.parse(retryAt ?? '') - Date.now()) / 60_000) || 10));
-  const response = reply(429, { error: `Batas baca Moodle tercapai (10 tugas atau lampiran baru per 10 menit) agar akun SIAKAD tetap aman. `
+  const response = reply(429, { error: `Batas baca Moodle tercapai (10 pembacaan baru per 10 menit) agar akun SIAKAD tetap aman. `
     + `Coba lagi dalam ${minutes} menit. Yang sudah pernah dibaca tetap bisa dibuka.` });
   response.headers.set('Retry-After', String(minutes * 60));
   return response;
@@ -20,6 +21,7 @@ const limited = (retryAt?: string) => {
 
 /** Read-only API for a local agent. Campus passwords and cookies stay on this server. */
 export function agentApi(env: NodeJS.ProcessEnv, database: typeof fetch = fetch, campus: typeof fetch = fetch) {
+  const materials = courseContentApi(env, database, campus, { agent: true });
   return async (request: Request): Promise<Response> => {
     if (env.BIRUS_CAMPUS_LOGIN_ENABLED !== '1') return reply(404);
     if (request.method !== 'GET') return reply(405);
@@ -27,6 +29,7 @@ export function agentApi(env: NodeJS.ProcessEnv, database: typeof fetch = fetch,
     if (!hash) return denied();
     const params = new URL(request.url).searchParams;
     const op = params.get('op');
+    if (op === 'course-materials') return materials(request);
     const id = params.get('id');
     const file = params.get('file');
 

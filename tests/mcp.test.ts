@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
+import { agentApi } from '../api/agent.ts';
+import { MOODLE, SIAKAD, SPADA } from '../src/campus.ts';
+import { credentialVault } from '../src/m3/credentials.ts';
 import { mcpApi } from '../api/mcp.ts';
 import { createAgentToken } from '../src/m3/agent-token.ts';
 
@@ -49,10 +52,10 @@ test('klien jarak jauh hanya mendapat tool baca dan prompt yang tidak memakai fi
 
   const tools = (await (await api(rpc('tools/list', {}, `?key=${token}`))).json()).result.tools as
     { name: string; annotations: { readOnlyHint: boolean } }[];
-  assert.deepEqual(tools.map(tool => tool.name), ['list_agenda', 'get_assignment', 'read_attachment']);
+  assert.deepEqual(tools.map(tool => tool.name), ['list_agenda', 'get_assignment', 'read_attachment', 'list_course_materials', 'get_course_material', 'read_course_material_file']);
   assert.ok(tools.every(tool => tool.annotations.readOnlyHint));
   const prompts = (await (await api(rpc('prompts/list', {}, `?key=${token}`))).json()).result.prompts as { name: string }[];
-  assert.deepEqual(prompts.map(prompt => prompt.name), ['checklist-tugas']);
+  assert.deepEqual(prompts.map(prompt => prompt.name), ['bantu-dari-materi', 'checklist-tugas']);
 });
 
 test('tool dijalankan lewat API agen dengan hash token dari alamat atau header', async () => {
@@ -74,4 +77,68 @@ test('tool dijalankan lewat API agen dengan hash token dari alamat atau header',
     { name: 'list_agenda', arguments: {} }, `?key=${token}`))).json()).result;
   assert.equal(result.isError, true);
   assert.match(result.content[0].text, /Token agen tidak valid/);
+});
+
+
+test('akses materi menolak token lama, mata kuliah lain, dan kuota habis sebelum login kampus', async () => {
+  const { token, hash } = createAgentToken();
+  const access = { owner: 'example', connection: 'connected', available: true, sealed: 'sealed', materialsEnabled: true };
+  for (const [permission, budget, status] of [
+    [null, null, 401],
+    [{ ...access, materialsEnabled: false }, null, 403],
+    [{ ...access, available: false }, null, 404],
+    [access, { allowed: false }, 429],
+  ] as const) {
+    const db = database({ agent_course_content_access: permission, agent_read: budget });
+    const response = await agentApi(env, db.transport, noCampus)(new Request(site + '/api/agent?op=course-materials&course=10', { headers: { Authorization: 'Bearer ' + token } }));
+    assert.equal(response.status, status);
+    assert.deepEqual(db.calls[0], { name: 'agent_course_content_access', args: { p_token_hash: hash, p_course_id: '10' } });
+    assert.equal(db.calls.length, status === 429 ? 2 : 1);
+  }
+});
+
+test('MCP jarak jauh mencari materi tanpa tugas formal dan membaca file yang ditemukan', async () => {
+  const { token } = createAgentToken();
+  const sealed = credentialVault(env.BIRUS_CREDENTIAL_KEY).seal('owner-fixture', { nim: '12345', password: 'test-only' });
+  const db = database({ agent_course_content_access: {
+    owner: 'owner-fixture', connection: 'connected', available: true, materialsEnabled: true, sealed,
+  }, agent_read: { allowed: true } });
+  const campusCalls: string[] = [];
+  const campus: typeof fetch = async input => {
+    const url = new URL(String(input));
+    campusCalls.push(url.href);
+    const html: Record<string, string> = {
+      [SIAKAD + '/']: '<form id="form_login" method="POST" action="/login"><input name="username"><input name="password"></form>',
+      [SIAKAD + '/login']: '{"output":"ok"}',
+      [SIAKAD + '/beranda']: '<span class="username-hide-on-mobile">12345</span><a class="ajaxify" href="/menu-lms">LMS</a>',
+      [SIAKAD + '/menu-lms/first_load/yes']: '<a href="' + SPADA + '/sso">Connect to LMS Polinema</a>',
+      [SPADA + '/sso']: '<main>Spada</main>',
+      [MOODLE + '/course/view.php?id=10']: '<body class="course-10"><main id="region-main"><div class="course-content"><section class="section" id="section-1"><h2 class="sectionname">Minggu 1</h2><div id="module-21" class="modtype_page"><div class="activityinstance"><a href="/mod/page/view.php?id=21">Normalisasi</a></div></div></section></div></main></body>',
+      [MOODLE + '/mod/page/view.php?id=21']: '<body class="course-10"><main id="region-main"><div class="generalbox"><p>Kunci komposit terdiri dari beberapa kolom.</p><a href="/pluginfile.php/30/mod_page/content/1/latihan.txt">Latihan</a></div></main></body>',
+      [MOODLE + '/pluginfile.php/30/mod_page/content/1/latihan.txt?forcedownload=1']: 'Uraikan langkah mencapai bentuk normal ketiga.',
+    };
+    assert.ok(Object.hasOwn(html, url.href), url.href);
+    return new Response(html[url.href], { headers: { 'Content-Type': url.pathname.endsWith('.txt') ? 'text/plain' : 'text/html' } });
+  };
+  const api = mcpApi(env, db.transport, campus);
+  const call = async (name: string, args: object) => {
+    const response = await api(rpc('tools/call', { name, arguments: args }, '', { Authorization: 'Bearer ' + token }));
+    assert.equal(response.status, 200);
+    return (await response.json()).result;
+  };
+  const catalog = await call('list_course_materials', { course_id: '10' });
+  assert.equal(catalog.isError, undefined);
+  assert.match(catalog.content[0].text, /Normalisasi/);
+  const detail = await call('get_course_material', { course_id: '10', material_id: '21' });
+  assert.equal(detail.isError, undefined);
+  assert.match(detail.content[0].text, /Kunci komposit/);
+  const file = detail.content[0].text.match(/"id":"([A-Za-z0-9_-]{43})","name":"latihan.txt"/)?.[1];
+  assert.ok(file);
+  const document = await call('read_course_material_file', { course_id: '10', material_id: '21', file_id: file });
+  assert.equal(document.isError, undefined);
+  assert.match(document.content[0].text, /Uraikan langkah mencapai bentuk normal ketiga/);
+  const unknown = await call('get_course_material', { course_id: '10', material_id: '22' });
+  assert.equal(unknown.isError, true);
+  assert.ok(!campusCalls.some(url => url.includes('/mod/page/view.php?id=22')));
+  assert.ok(db.calls.every(call => !JSON.stringify(call).includes(token)));
 });

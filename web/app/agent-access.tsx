@@ -81,7 +81,7 @@ export function AgentAccess({ request, message }: { request: Request; message: (
     {/* Decorative: the intro below names the same apps, so the heading's accessible name stays short. */}
     <span className="agent-logos" aria-hidden="true">{(Object.keys(clients) as Client[]).map(id =>
       <span key={id} title={clients[id].label}><img src={`/agents/${logos[id]}.svg`} alt="" width={16} height={16}/></span>)}</span></h2>
-    <p>Hubungkan asisten AI seperti Claude, Codex, atau Antigravity agar bisa menjawab pertanyaan tentang agenda, instruksi, dan lampiran tugas. Asisten hanya bisa membaca: tidak bisa mengirim tugas atau mengubah data. Kata sandi dan sesi login kampus tetap di server dan tidak dibagikan. Asisten masuk dengan kunci akses yang berlaku 30 hari dan bisa dicabut kapan saja.</p>
+    <p>Hubungkan asisten AI seperti Claude, Codex, atau Antigravity agar bisa menjawab pertanyaan tentang agenda, instruksi, lampiran tugas, dan materi Moodle. Kunci lama tetap terbatas hingga kamu membuat kunci baru. Asisten hanya bisa membaca: tidak bisa mengirim tugas atau mengubah data. Kata sandi dan sesi login kampus tetap di server dan tidak dibagikan. Asisten masuk dengan kunci akses yang berlaku 30 hari dan bisa dicabut kapan saja.</p>
     {error && <div role="alert" className="warning">{error}</div>}
     {!status ? <p role="status">Memeriksa kunci akses…</p> : status.token ? <>
       <p>Kunci akses aktif sejak {stamp(status.token.createdAt)}, berlaku sampai {stamp(status.token.expiresAt)}. Membuat kunci baru langsung menonaktifkan kunci lama.</p>
