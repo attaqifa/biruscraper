@@ -178,7 +178,7 @@ test('riwayat kosong dan koneksi kedaluwarsa memberi tindakan yang sesuai', asyn
   let signedIn = true;
   await page.route('**/api/member', route => route.fulfill({ status: signedIn ? 200 : 401, json: signedIn ? data : {} }));
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Menunggu data tugas' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Agenda masih kosong' })).toBeVisible();
   await page.getByRole('button', { name: 'Aktifkan sinkronisasi' }).click();
   await expect(page.getByRole('checkbox')).not.toBeChecked();
   data.account.connection = 'reconnect';

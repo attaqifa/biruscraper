@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowRight, BookMarked, CalendarDays, Eye, EyeOff, GraduationCap, LockKeyhole, Settings2 } from 'lucide-react';
+import { ArrowRight, BookMarked, CalendarDays, ChevronDown, Eye, EyeOff, GraduationCap, LockKeyhole, Settings2 } from 'lucide-react';
 import { AgentAccess } from './agent-access';
 import { Agenda } from './agenda';
 import { Academics } from './academics';
@@ -55,15 +55,14 @@ function Credentials({ link = false, busy, action }: { link?: boolean; busy: boo
     <label>NIM<input name="nim" inputMode="numeric" autoComplete="username" pattern="[0-9]{1,30}" maxLength={30} placeholder="Masukkan NIM" required/></label>
     <label>Kata sandi SIAKAD<span className="password"><input name="password" type={visible ? 'text' : 'password'} autoComplete="current-password" maxLength={256} required placeholder="Masukkan kata sandi"/>
       <button type="button" className="eye" aria-label={visible ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'} onClick={() => show(!visible)}>{visible ? <EyeOff/> : <Eye/>}</button></span></label>
-    <label className="choice"><input type="checkbox" name="consent" required={link}/><span><strong>Izinkan sinkronisasi</strong><small>Simpan kredensial kampus secara terenkripsi untuk memperbarui agenda, presensi, dan KRS.
-      {!link && ' Tanpa izin ini kamu tetap bisa masuk, tetapi data tidak diperbarui sampai sinkronisasi diaktifkan di Akun.'}</small></span></label>
+    <label className="choice"><input type="checkbox" name="consent" required={link}/><span><strong>Izinkan sinkronisasi</strong><small>Kata sandi disimpan terenkripsi agar agenda, presensi, dan KRS diperbarui otomatis.</small></span></label>
     <button className="primary" disabled={busy}>{busy ? 'Memeriksa akun…' : link ? 'Hubungkan akun' : 'Masuk dengan SIAKAD'}<ArrowRight size={18}/></button>
   </form>;
 }
 
 function Cover() {
   return <div className="cover"><div className="folio" aria-hidden="true"><i/><i/><i/><span className="spine"/><span className="folio-lines"/></div>
-    <div><h2>Agenda kuliah</h2><p>Jadwal kuliah, tenggat, dan status pengumpulan tugas.</p></div></div>;
+    <div><p className="cover-title">Agenda kuliah</p><p>Jadwal kuliah, tenggat, dan status pengumpulan tugas.</p></div></div>;
 }
 
 export default function Page() {
@@ -152,11 +151,16 @@ export default function Page() {
       <button aria-current={view === 'materials' ? 'page' : undefined} onClick={() => navigate('materials')}><BookMarked aria-hidden="true"/>Materi</button>
       <button aria-current={view === 'academics' ? 'page' : undefined} onClick={() => navigate('academics')}><GraduationCap aria-hidden="true"/>Akademik</button>
       <button aria-current={view === 'settings' ? 'page' : undefined} onClick={() => navigate('settings')}><Settings2 aria-hidden="true"/>Akun</button></nav>}
-    {!snapshot && <span className="header-note"><BookMarked size={16}/> LMS Polinema</span>}</div></header>
+    {!snapshot && <span className="header-note">Untuk mahasiswa Polinema</span>}</div></header>
     <main id="main" className="wrap">
       {!loaded ? <p role="status" className="loading">Memeriksa sesi…</p> : !snapshot ?
         <section className="login"><Cover/><div className="login-form"><LockKeyhole className="title-icon"/><h1>Masuk ke agenda</h1><p>Gunakan akun SIAKAD Polinema milikmu.</p>
-          {warning}<Credentials busy={busy} action={action}/></div></section> :
+          {warning}<Credentials busy={busy} action={action}/>
+          <p className="trust">Biruscraper hanya membaca data kampus dan tidak pernah mengirim tugas atas namamu.</p>
+          <details className="data-note"><summary>Bagaimana data saya disimpan? <ChevronDown size={16} aria-hidden="true"/></summary>
+            <ul><li>Tanpa izin sinkronisasi, kata sandi hanya dipakai sekali untuk memeriksa akun di SIAKAD dan tidak disimpan. Agenda baru terisi setelah sinkronisasi diaktifkan di Akun.</li>
+              <li>Dengan izin, NIM dan kata sandi dienkripsi (AES-256) sebelum disimpan dan hanya dibuka di server untuk membaca data dari SIAKAD dan Moodle.</li>
+              <li>Putuskan koneksi di Akun kapan saja untuk menghapus kata sandi tersimpan. Data yang sudah terbaca tetap bisa dilihat.</li></ul></details></div></section> :
         view === 'settings' ? <section className="settings">
           <h1>Pengaturan akun</h1>{warning}<section><h2>Koneksi SIAKAD</h2>
           {snapshot.account.connection === 'connected' ? <><p>Kredensial tersimpan secara terenkripsi untuk memperbarui agenda, presensi, dan KRS.</p>

@@ -130,8 +130,8 @@ export function Agenda({ data, openSettings, refresh, disabled, retry }: { data:
       {!course && <ScheduleNote schedule={data.schedule} now={now} connected={connected} working={working} tones={tones}/>}
     </section>;
 
-  const empty = <div className="empty"><BookOpen/><h2>{all ? 'Tidak ada aktivitas yang cocok' : !started ? 'Menunggu data tugas' : 'Tidak ada aktivitas tertunda pada data yang terbaca'}</h2>
-    <p>{all ? 'Coba ubah pencarian atau filter.' : !started ? connected ? 'Daftar muncul setelah kelas berhasil diperiksa.' : 'Aktifkan sinkronisasi untuk membaca tugas dan kuis dari Moodle.' : 'Lihat semua aktivitas untuk memeriksa riwayat tugas dan kuis.'}</p>
+  const empty = <div className="empty"><BookOpen/><h2>{all ? 'Tidak ada aktivitas yang cocok' : !started ? connected ? 'Menunggu data tugas' : 'Agenda masih kosong' : 'Tidak ada aktivitas tertunda pada data yang terbaca'}</h2>
+    <p>{all ? 'Coba ubah pencarian atau filter.' : !started ? connected ? 'Daftar muncul setelah kelas berhasil diperiksa.' : 'Aktifkan sinkronisasi agar tugas dan kuis dari Moodle muncul di sini, diurutkan dari tenggat terdekat.' : 'Lihat semua aktivitas untuk memeriksa riwayat tugas dan kuis.'}</p>
     {(all || started) && <button onClick={() => { reset(); setAll(true); }}>{all ? 'Reset filter' : 'Lihat semua aktivitas'}</button>}</div>;
   const warn = account.sync === 'failed' || account.sync === 'partial' || account.connection === 'reconnect' || affected.length > 0;
   const syncNote = [
