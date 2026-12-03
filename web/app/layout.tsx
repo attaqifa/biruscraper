@@ -10,7 +10,7 @@ export const viewport: Viewport = { viewportFit: 'cover' };
 const theme = `(function(){var root=document.documentElement,media=matchMedia('(prefers-color-scheme: dark)'),choice=null,bar=document.createElement('meta');
 try{choice=localStorage.getItem('theme')}catch(e){}
 bar.name='theme-color';document.head.appendChild(bar);
-function apply(){var dark=choice==='dark'||(choice!=='light'&&media.matches);root.dataset.theme=dark?'dark':'light';bar.content=dark?'#16212a':'#ffffff'}
+function apply(){var dark=choice==='dark'||(choice==='system'&&media.matches);root.dataset.theme=dark?'dark':'light';bar.content=dark?'#16212a':'#ffffff'}
 apply();media.addEventListener('change',apply);
 addEventListener('themechange',function(e){choice=e.detail;apply()});
 addEventListener('storage',function(e){if(e.key==='theme'){choice=e.newValue;apply()}})})()`;

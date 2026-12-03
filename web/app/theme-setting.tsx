@@ -9,8 +9,8 @@ const choices = [['system', 'Ikuti perangkat', Monitor], ['light', 'Terang', Sun
 function saved(): Theme {
   try {
     const value = localStorage.getItem('theme');
-    return value === 'light' || value === 'dark' ? value : 'system';
-  } catch { return 'system'; }
+    return value === 'system' || value === 'dark' ? value : 'light';
+  } catch { return 'light'; }
 }
 
 export function ThemeSetting() {
@@ -18,13 +18,13 @@ export function ThemeSetting() {
   function choose(next: Theme) {
     setTheme(next);
     try {
-      if (next === 'system') localStorage.removeItem('theme');
+      if (next === 'light') localStorage.removeItem('theme');
       else localStorage.setItem('theme', next);
     } catch { /* Storage blocked: the choice still applies until the page reloads. */ }
     window.dispatchEvent(new CustomEvent('themechange', { detail: next }));
   }
   return <section><h2 id="theme-heading">Tampilan</h2>
-    <p>Tema mengikuti pengaturan perangkat kecuali kamu memilih terang atau gelap.</p>
+    <p>Tema terang dipakai kecuali kamu memilih gelap atau mengikuti perangkat.</p>
     <div className="theme-choice" role="radiogroup" aria-labelledby="theme-heading">
       {choices.map(([value, label, Icon]) => <label key={value}>
         <input type="radio" name="theme" value={value} checked={theme === value} onChange={() => choose(value)}/>
