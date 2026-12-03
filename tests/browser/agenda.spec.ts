@@ -162,7 +162,7 @@ test('agenda kuis menampilkan WIB, tautan Moodle, dan riwayat yang bisa dibuka',
   await panel.getByRole('button', { name: 'Perlu dicek' }).click();
   await expect(page.getByRole('status')).toContainText('Data belum lengkap untuk Basis Data');
   await expect(panel.getByRole('button', { name: 'Kuis indeks dan kueri' })).toHaveCount(0);
-  await panel.getByRole('button', { name: '1 tugas perlu dicek di Moodle' }).click();
+  await panel.getByRole('button', { name: 'Lihat 1 tugas yang statusnya belum diketahui' }).click();
   await expect(panel.locator('.activity-title')).toHaveText(['Tugas normalisasi']);
   await expect(panel.getByRole('link', { name: 'Cek di Moodle' })).toHaveAttribute('href', /assign\/view\.php\?id=21$/);
 });

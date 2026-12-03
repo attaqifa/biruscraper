@@ -196,7 +196,9 @@ aside button[aria-pressed=true]{background:#dde6fa;color:var(--blue-dark)}aside 
 .agenda-reference .academic-calendar { margin:8px 0 0 }
 .agenda-reference .academic-calendar-overview, .agenda-reference .academic-calendar-groups,
 .agenda-reference .academic-calendar-holidays .rows { grid-template-columns:1fr }
-.course-checks summary { padding:14px 0; color:var(--blue-dark); font-weight:650 }
+.course-checks summary { display:flex; align-items:center; gap:6px; min-height:44px; padding:6px 0; color:var(--blue-dark); font-weight:650; list-style:none }
+.course-checks summary::-webkit-details-marker { display:none }
+.course-checks[open] summary svg { transform:rotate(180deg) }
 .course-checks li { padding:8px 0 }
 .course-checks small { display:block }
 @media (max-width:740px) {
@@ -285,3 +287,11 @@ aside button[aria-pressed=true]{background:#dde6fa;color:var(--blue-dark)}aside 
   .topic-outline a { display:block; padding:7px 0 7px 14px; color:var(--ink); text-decoration:none; line-height:1.4 }
   .topic-outline a:hover { color:var(--blue); text-decoration:underline }
 }
+
+/* Clarity pass: overdue summary says how many still need sending; Materi shows its shape while Moodle loads. */
+.overdue summary small { font-size:.84rem; font-weight:620; color:#8a2b20 }
+.topic-skeleton div { display:grid; gap:10px; margin-top:12px }
+.topic-skeleton i { display:block; height:44px; border-radius:var(--radius); background:#eef1ed; animation:skeleton-pulse 1.2s ease-in-out infinite alternate }
+.topic-skeleton i:not(:first-child) { height:38px; margin-left:42px; width:min(520px, calc(100% - 42px)); background:#f0f1ec }
+@keyframes skeleton-pulse { to { opacity:.5 } }
+@media (prefers-reduced-motion:reduce) { .topic-skeleton i { animation:none } }

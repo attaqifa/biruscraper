@@ -153,7 +153,9 @@ function CourseContents({ id, title, tasks }: { id: string; title: string; tasks
   return <section aria-label={title} className="course-contents">
     <div className="course-contents-heading"><h2>{title}</h2><a className="material-source" href={courseUrl} target="_blank" rel="noreferrer">
       Buka kelas di Moodle <ArrowUpRight size={15} aria-hidden="true"/></a></div>
-    {error ? <LoadProblem message={error} retry={retry}/> : !data ? <p className="library-feedback" role="status">Memuat daftar topik dari Moodle…</p> :
+    {error ? <LoadProblem message={error} retry={retry}/> : !data ? <div className="topic-skeleton">
+      <p className="library-feedback" role="status">Memuat daftar topik dari Moodle…</p>
+      <div aria-hidden="true"><i/><i/><i/><i/></div></div> :
       data.sections.length ? <div className="course-body"><div>{data.sections.map((section, index) => <section className="material-section" id={'topik-' + index} key={section.id}>
         <h3>{section.title}</h3>
         <Evidence hints={section.hints} embedded={section.embedded}/>

@@ -129,18 +129,19 @@ export function Agenda({ data, openSettings, refresh, disabled, retry }: { data:
           {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           <option value="unverified_task">Tugas yang perlu diverifikasi</option></select></>}
       </div>
-      {!all && unknown > 0 && <button className="verify-summary" onClick={() => { setAll(true); search(''); filterStatus('unverified_task'); }}>{unknown} tugas perlu dicek di Moodle</button>}
+      {!all && unknown > 0 && <button className="verify-summary" onClick={() => { setAll(true); search(''); filterStatus('unverified_task'); }}>Lihat {unknown} tugas yang statusnya belum diketahui</button>}
       {all ? filtered.length ? <ul className="rows">{filtered.map(row)}</ul> : empty : <>{groups.map((label, n) => {
         if (n === 1) return today || null;
         const items = filtered.filter(item => group(item, now) === n);
         if (!items.length) return null;
         const heading = <>{label}<span>{items.length}</span></>;
-        return n === 0 ? <details key={label} className="overdue"><summary>{heading}<ChevronDown size={16}/></summary><ul className="rows">{items.map(row)}</ul></details> :
+        const unsent = items.filter(item => item.status === 'not_submitted').length;
+        return n === 0 ? <details key={label} className="overdue"><summary>{heading}{unsent > 0 && <small>{unsent} belum dikirim</small>}<ChevronDown size={16} aria-hidden="true"/></summary><ul className="rows">{items.map(row)}</ul></details> :
           <section key={label} className="day-group"><h2>{heading}</h2><ul className="rows">{items.map(row)}</ul></section>;
       })}{!filtered.length && empty}</>}
     </section><aside className="agenda-reference" aria-label="Referensi akademik">
       <ScheduleDetails schedule={data.schedule}/><AcademicCalendar now={now}/>
-      {!!courses.length && <details className="course-checks"><summary>Status mata kuliah</summary><ul className="courses">{courses.map(c => <li key={c.course_key}>
+      {!!courses.length && <details className="course-checks"><summary>Status mata kuliah<ChevronDown size={16} aria-hidden="true"/></summary><ul className="courses">{courses.map(c => <li key={c.course_key}>
         <strong>{c.name}</strong><small>{states[c.state]}</small>{c.quiz_scan_complete === false && <small>Pemeriksaan kuis belum lengkap</small>}
         {c.state !== 'complete' && c.last_complete_at && <small>Terakhir lengkap {stamp(c.last_complete_at)}</small>}</li>)}</ul></details>}
     </aside></div></div>;

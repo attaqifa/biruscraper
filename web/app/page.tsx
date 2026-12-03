@@ -50,7 +50,8 @@ function Credentials({ link = false, busy, action }: { link?: boolean; busy: boo
     <label>NIM<input name="nim" inputMode="numeric" autoComplete="username" pattern="[0-9]{1,30}" maxLength={30} placeholder="Masukkan NIM" required/></label>
     <label>Kata sandi SIAKAD<span className="password"><input name="password" type={visible ? 'text' : 'password'} autoComplete="current-password" maxLength={256} required placeholder="Masukkan kata sandi"/>
       <button type="button" className="eye" aria-label={visible ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'} onClick={() => show(!visible)}>{visible ? <EyeOff/> : <Eye/>}</button></span></label>
-    <label className="choice"><input type="checkbox" name="consent" required={link}/><span><strong>Izinkan sinkronisasi</strong><small>Simpan kredensial kampus secara terenkripsi untuk memperbarui agenda, presensi, dan KRS.</small></span></label>
+    <label className="choice"><input type="checkbox" name="consent" required={link}/><span><strong>Izinkan sinkronisasi</strong><small>Simpan kredensial kampus secara terenkripsi untuk memperbarui agenda, presensi, dan KRS.
+      {!link && ' Tanpa izin ini kamu tetap bisa masuk, tetapi data tidak diperbarui sampai sinkronisasi diaktifkan di Akun.'}</small></span></label>
     <button className="primary" disabled={busy}>{busy ? 'Memeriksa akun…' : link ? 'Hubungkan akun' : 'Masuk dengan SIAKAD'}<ArrowRight size={18}/></button>
   </form>;
 }

@@ -31,7 +31,7 @@ export function AgentAccess({ request, message }: { request: Request; message: (
 
   const command = issued && `claude mcp add biruscraper --scope user -e BIRUS_URL=${location.origin} -e BIRUS_AGENT_TOKEN=${issued} -- node <path-repo>/mcp/server.ts`;
   return <section><h2>Akses Claude Code</h2>
-    <p>Token baca saja untuk konektor MCP lokal: agenda, instruksi, dan lampiran tugas. Kata sandi dan cookie kampus tetap di server. Token berlaku 30 hari dan bisa dicabut kapan saja.</p>
+    <p>Izinkan Claude Code di komputermu membaca agenda, instruksi, dan lampiran tugas. Aksesnya hanya baca; kata sandi dan cookie kampus tetap di server. Token berlaku 30 hari dan bisa dicabut kapan saja.</p>
     {error && <div role="alert" className="warning">{error}</div>}
     {issued && <div className="confirm"><strong>Salin token sekarang. Token tidak akan ditampilkan lagi.</strong>
       <pre className="agent-token">{command}</pre></div>}
