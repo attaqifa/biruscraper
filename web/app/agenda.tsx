@@ -22,6 +22,14 @@ function timeLabel(iso: string, now: number) {
   return wibDate(ms) === wibDate(now) ? hours.format(ms) + ' WIB' : stamp(iso);
 }
 
+// Chip colour follows risk, not activity: overdue and unsent > due within 24 hours > unsent > draft > sent.
+function statusChip(item: Activity, now: number) {
+  if (item.timing === 'Buka') return { className: 'status upcoming', label: 'Belum dibuka' };
+  const left = item.due_at ? Date.parse(item.due_at) - now : NaN;
+  const open = !item.archived && item.status !== 'submitted' && item.status !== 'unknown';
+  return { className: 'status ' + item.status + (open && left <= 0 ? ' late' : open && left < dayMs ? ' soon' : ''), label: statusLabels[item.status] };
+}
+
 function ActivityRow({ item, course, tone, now, openSettings }: {
   item: Activity; course: string; tone?: number; now: number; openSettings?: () => void;
 }) {
@@ -31,7 +39,8 @@ function ActivityRow({ item, course, tone, now, openSettings }: {
   const href = moodleHref(item);
   const left = item.due_at ? Date.parse(item.due_at) - now : 0;
   const soon = !item.archived && item.timing !== 'Buka' && left > 0 && left < dayMs;
-  const urgent = soon && item.status === 'not_submitted';
+  const chip = statusChip(item, now);
+  const urgent = soon && chip.className.endsWith(' soon');
   const grade = task?.grading_text;
   return <li className={'task activity' + (item.status === 'submitted' ? ' done' : '')}>
     <div><button className="task-title activity-title" type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
@@ -40,8 +49,8 @@ function ActivityRow({ item, course, tone, now, openSettings }: {
     <div className={'deadline' + (urgent ? ' urgent' : '')}>{item.due_at ? <>
       <small>{item.timing}</small><time dateTime={item.due_at}>{timeLabel(item.due_at, now)}</time>
       {soon && <small>{countdown(left)}</small>}</> : item.due_text ? <>{item.due_text}<small>Waktu perlu diperiksa</small></> : 'Tanpa tenggat tercantum'}</div>
-    <div><span className={'status ' + item.status + (urgent ? ' soon' : '')}>{statusLabels[item.status]}</span>
-      {item.kind === 'quiz' && <small>{item.access}</small>}
+    <div><span className={chip.className}>{chip.label}</span>
+      {item.kind === 'quiz' && item.timing !== 'Buka' && <small>{item.access}</small>}
       {task?.submission === 'unknown' && <a className="verify-task" href={href} target="_blank" rel="noreferrer">Cek di Moodle <ArrowUpRight size={13} aria-hidden="true"/></a>}
       {grade && <small>{grade.toLowerCase() === 'not graded' ? 'Belum dinilai' : grade.toLowerCase() === 'graded' ? 'Sudah dinilai' : grade}</small>}</div>
     {expanded && task && <TaskDetail task={task} href={href} openSettings={openSettings}/>}
@@ -62,7 +71,7 @@ function NextUp({ item, course, tone, now }: { item: Activity; course: string; t
       <div className="next-what"><strong>{item.source.title}</strong><small><CourseDot tone={tone}/>{item.kind === 'task' ? 'Tugas' : 'Kuis'} · {course}</small></div>
       <p className="next-when"><time dateTime={item.due_at!}>{wibDate(due) === wibDate(now) ? 'Hari ini ' + hours.format(due) : when.format(due)} WIB</time>
         <span>{left < dayMs ? countdown(left) : Math.floor(left / dayMs) + ' hari lagi'}</span>
-        <span className={'status ' + item.status + (left < dayMs && item.status === 'not_submitted' ? ' soon' : '')}>{statusLabels[item.status]}</span></p>
+        <span className={statusChip(item, now).className}>{statusLabels[item.status]}</span></p>
       <a className="primary next-open" href={moodleHref(item)} target="_blank" rel="noreferrer">Buka {item.kind === 'task' ? 'tugas' : 'kuis'} di Moodle <ArrowUpRight size={16} aria-hidden="true"/></a>
     </div></section>;
 }
@@ -153,7 +162,7 @@ export function Agenda({ data, openSettings, refresh, disabled, retry }: { data:
         if (!items.length) return null;
         const heading = <>{label}<span>{items.length}</span></>;
         const unsent = items.filter(item => item.status === 'not_submitted').length;
-        return n === 0 ? <details key={label} className="overdue"><summary>{heading}{unsent > 0 && <small>{unsent} belum dikirim</small>}<ChevronDown size={16} aria-hidden="true"/></summary><ul className="rows">{items.map(row)}</ul></details> :
+        return n === 0 ? <details key={label} className="overdue" open={unsent > 0}><summary>{heading}{unsent > 0 && <small>{unsent} belum dikirim</small>}<ChevronDown size={16} aria-hidden="true"/></summary><ul className="rows">{items.map(row)}</ul></details> :
           <section key={label} className="day-group"><h2>{heading}</h2><ul className="rows">{items.map(row)}</ul></section>;
       })}{!filtered.length && empty}</>}
     </section><aside className="agenda-reference" aria-label="Referensi akademik">

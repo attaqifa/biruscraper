@@ -138,7 +138,7 @@ test('agenda kuis menampilkan WIB, tautan Moodle, dan riwayat yang bisa dibuka',
   await expect(panel.getByText('Sedang dibuka')).toBeVisible();
   await expect(panel.getByText('Sedang dikerjakan')).toBeVisible();
   await expect(panel.getByText('Belum dibuka')).toBeVisible();
-  await expect(panel.getByText('Status belum diketahui')).toBeVisible();
+  await expect(panel.getByText('Status belum diketahui')).toHaveCount(0);
   await expect(panel.locator('.activity-title')).toHaveText(['Kuis indeks dan kueri', 'Tugas normalisasi', 'Kuis transaksi basis data']);
   await panel.getByRole('button', { name: 'Kuis transaksi basis data' }).click();
   await expect(panel.getByText(/Tuesday, 1 December/)).toBeVisible();
