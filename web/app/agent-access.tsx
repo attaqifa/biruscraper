@@ -75,7 +75,10 @@ export function AgentAccess({ request, message }: { request: Request; message: (
     } catch (e) { setError(message(e)); } finally { setBusy(false); }
   };
 
-  return <section className="agent-access"><h2>Akses asisten AI</h2>
+  return <section className="agent-access"><h2>Akses asisten AI
+    {/* Decorative: the intro below names the same apps, so the heading's accessible name stays short. */}
+    <span className="agent-logos" aria-hidden="true">{(Object.keys(clients) as Client[]).map(id =>
+      <span key={id} title={clients[id].label}><img src={`/agents/${logos[id]}.svg`} alt="" width={16} height={16}/></span>)}</span></h2>
     <p>Izinkan asisten AI, seperti Claude (web, HP, desktop, dan Claude Code), Codex, atau Antigravity, membaca agenda, instruksi, dan lampiran tugas. Aksesnya hanya baca; kata sandi dan cookie kampus tetap di server. Token berlaku 30 hari dan bisa dicabut kapan saja.</p>
     {error && <div role="alert" className="warning">{error}</div>}
     {!status ? <p role="status">Memeriksa token…</p> : status.token ? <>

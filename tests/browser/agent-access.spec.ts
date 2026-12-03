@@ -14,6 +14,8 @@ test('pilihan aplikasi asisten AI tampil sebelum token dibuat, lalu alamat teris
 
   await page.goto('/?view=akun');
   const section = page.locator('.settings section', { has: page.getByRole('heading', { name: 'Akses asisten AI' }) });
+  await expect(page.getByRole('heading', { name: 'Akses asisten AI', exact: true })).toBeVisible();
+  await expect(section.locator('h2 img')).toHaveCount(3);
   const apps = section.getByRole('group', { name: 'Pasang di aplikasi' });
   await expect(apps.getByRole('button')).toHaveText(['Claude', 'Codex', 'Antigravity']);
   await expect(apps.getByRole('button', { name: 'Claude' })).toHaveAttribute('aria-pressed', 'true');
