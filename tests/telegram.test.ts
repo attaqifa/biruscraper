@@ -4,6 +4,7 @@ import test from 'node:test';
 import { telegramApi } from '../api/telegram.ts';
 import { telegramLinkApi } from '../api/telegram-link.ts';
 import { reminderText, sendTelegramReminders, type Reminder } from '../src/telegram.ts';
+import { digestText, type Digest } from '../src/telegram-commands.ts';
 
 const secret = 'w'.repeat(40);
 const botToken = '123456789:' + 'A'.repeat(35);
@@ -149,6 +150,76 @@ test('pengiriman pengingat menggabungkan per chat, melupakan chat yang memblokir
   assert.deepEqual(db.calls.filter(call => call.name === 'telegram_release_reminder').map(call => call.args.p_item),
     ['assign:44', 'assign:45', 'assign:46']);
   assert.ok(!JSON.stringify(db.calls).includes(botToken));
+});
+
+const digest: Digest = { linkedAt: '2026-12-03T03:02:00Z', connection: 'connected', sync: 'complete', lastCompleteAt: '2026-12-03T09:30:00Z',
+  schedule: { checkedAt: '2026-12-03T00:00:00Z', meetings: [
+    { weekday: 4, starts_at: '07:00', ends_at: '09:30', code: 'RTI1', title: 'Basis Data', lecturer: null, room: 'LPR 1', link: null },
+    { weekday: 5, starts_at: '13:00', ends_at: '15:30', code: 'RTI2', title: 'Pemrograman Web', lecturer: null, room: null, link: 'https://meet.example/abc' }] },
+  items: [
+    { item: 'assign:42', title: 'Laporan Praktikum', course: 'Basis Data', dueAt: '2026-12-03T12:30:00Z', state: 'not_submitted', checkedAt: '2026-12-03T09:45:00Z' },
+    { item: 'quiz:7', title: 'Kuis 3', course: 'Pemrograman Web', dueAt: '2026-12-03T17:30:00Z', state: 'in_progress', checkedAt: '2026-12-03T08:00:00Z' },
+    { item: 'assign:43', title: 'Proposal', course: 'Basis Data', dueAt: '2026-12-08T16:59:00Z', state: 'draft', checkedAt: '2026-12-03T09:45:00Z' }] };
+
+test('/tugas dan /status dijawab dari data chat yang tertaut, dan chat yang belum tertaut diberi cara menghubungkan', async () => {
+  const db = database({ telegram_digest: digest });
+  const api = telegramApi(env, db.transport, () => now);
+  const body = await (await api(update('/tugas@BiruTestBot'))).json();
+  assert.deepEqual(db.calls, [{ name: 'telegram_digest', args: { p_chat_id: 777 } }]);
+  assert.deepEqual(body.link_preview_options, { is_disabled: true });
+  assert.equal(body.text, digestText('tugas', digest, now));
+  assert.match((await (await api(update('/status'))).json()).text, /^Status Biruscraper\n/);
+
+  const stranger = await (await telegramApi(env, database({ telegram_digest: null }).transport)(update('/hariini'))).json();
+  assert.match(stranger.text, /^Chat ini belum terhubung.*\n\nUntuk menghubungkan/s);
+  assert.match((await (await api(update('/help'))).json()).text, /\/tugas – tenggat 7 hari ke depan\n\/hariini/);
+  const down = await telegramApi(env, database({}).transport)(update('/besok'));
+  assert.equal(down.status, 200);
+  assert.match((await down.json()).text, /tidak bisa dihubungi/);
+});
+
+test('/tugas mendaftar tenggat 7 hari dengan sisa waktu, dan status paling lama yang menentukan', () => {
+  assert.equal(digestText('tugas', digest, now), ['3 tenggat dalam 7 hari ke depan',
+    'Laporan Praktikum\nTugas · Basis Data\nTenggat Kam, 3 Des, 19.30 WIB · 2 jam 30 menit lagi\nBelum dikirim\nhttps://lmsslc.polinema.ac.id/mod/assign/view.php?id=42',
+    'Kuis 3\nKuis · Pemrograman Web\nDitutup Jum, 4 Des, 00.30 WIB · 7 jam 30 menit lagi\nSedang dikerjakan\nhttps://lmsslc.polinema.ac.id/mod/quiz/view.php?id=7',
+    'Proposal\nTugas · Basis Data\nTenggat Sel, 8 Des, 23.59 WIB · 5 hari 6 jam lagi\nMasih draf\nhttps://lmsslc.polinema.ac.id/mod/assign/view.php?id=43',
+    'Status tugas per Kam, 3 Des, 15.00 WIB.'].join('\n\n'));
+  const empty = digestText('tugas', { ...digest, items: [], connection: 'reconnect' }, now);
+  assert.equal(empty, 'Tidak ada tugas atau kuis yang belum dikirim dalam 7 hari ke depan.\n\nStatus tugas per Kam, 3 Des, 16.30 WIB. '
+    + 'SIAKAD meminta verifikasi ulang di Biruscraper → Akun, jadi data bisa usang.');
+});
+
+test('/hariini dan /besok memisahkan hari menurut WIB, termasuk tenggat lewat tengah malam', () => {
+  assert.equal(digestText('hariini', digest, now), ['Hari ini, Kamis, 3 Desember', 'Kuliah\n07.00–09.30 Basis Data · LPR 1',
+    'Tenggat\nLaporan Praktikum\nTugas · Basis Data · 19.30 WIB · Belum dikirim\nhttps://lmsslc.polinema.ac.id/mod/assign/view.php?id=42',
+    'Jadwal per Kam, 3 Des, 07.00 WIB. Status tugas per Kam, 3 Des, 16.45 WIB.'].join('\n\n'));
+  assert.equal(digestText('besok', digest, now), ['Besok, Jumat, 4 Desember', 'Kuliah\n13.00–15.30 Pemrograman Web\nhttps://meet.example/abc',
+    'Tenggat\nKuis 3\nKuis · Pemrograman Web · 00.30 WIB · Sedang dikerjakan\nhttps://lmsslc.polinema.ac.id/mod/quiz/view.php?id=7',
+    'Jadwal per Kam, 3 Des, 07.00 WIB. Status tugas per Kam, 3 Des, 15.00 WIB.'].join('\n\n'));
+  // 17.30 UTC on Thursday is 00.30 WIB on Friday: "hari ini" follows WIB, not UTC.
+  const late = digestText('hariini', { ...digest, schedule: null, items: [], connection: 'disconnected', lastCompleteAt: null },
+    Date.parse('2026-12-03T17:30:00Z'));
+  assert.equal(late, ['Hari ini, Jumat, 4 Desember', 'Kuliah\nJadwal kuliah belum tersedia.',
+    'Tenggat\nTidak ada tenggat tugas atau kuis yang belum dikirim.', 'Data tugas belum pernah diperbarui. '
+    + 'Sinkronisasi belum diizinkan di Biruscraper → Akun, jadi data tidak diperbarui otomatis.'].join('\n\n'));
+});
+
+test('/status merangkum akun, pembaruan, jadwal, tenggat, dan pengingat', () => {
+  assert.equal(digestText('status', digest, now), ['Status Biruscraper', ['Akun SIAKAD: terhubung, data diperbarui otomatis.',
+    'Pembaruan data: selesai, terakhir lengkap Kam, 3 Des, 16.30 WIB.', 'Jadwal kuliah: per Kam, 3 Des, 07.00 WIB.',
+    'Tenggat 7 hari ke depan: 3 belum dikirim (ketik /tugas).',
+    'Pengingat Telegram: aktif sejak Kam, 3 Des, 10.02 WIB, dikirim 24 jam dan 3 jam sebelum tenggat.'].join('\n'),
+  'Ketik /stop untuk menghentikan pengingat.'].join('\n\n'));
+  assert.match(digestText('status', { ...digest, sync: 'idle', lastCompleteAt: null, schedule: null, items: [] }, now),
+    /menunggu pembaruan pertama, belum pernah lengkap\.\nJadwal kuliah: belum tersedia\.\nTenggat 7 hari ke depan: tidak ada yang belum dikirim\./);
+});
+
+test('daftar tenggat yang panjang dipotong di bawah batas 4096 karakter Telegram', () => {
+  const items = Array.from({ length: 40 }, (_, index) => ({ ...digest.items[0], item: 'assign:' + (100 + index), title: 'T'.repeat(300) }));
+  const text = digestText('tugas', { ...digest, items }, now);
+  assert.ok(text.length <= 4096);
+  assert.match(text, /\n\n…dan \d+ tenggat lainnya\. Lihat semuanya di Biruscraper\.\n\nStatus tugas per /);
+  assert.ok(!text.includes('T'.repeat(200)));
 });
 
 test('pengingat nonaktif tidak menghubungi apa pun, dan token bot yang rusak menghentikan pengiriman', async () => {

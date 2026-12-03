@@ -21,6 +21,10 @@ async function call(method: string, body: object) {
 await call('setWebhook', { url: new URL('/api/telegram', site.origin).href, secret_token: secret,
   allowed_updates: ['message'], drop_pending_updates: true });
 await call('setMyCommands', { commands: [
+  { command: 'tugas', description: 'Tenggat 7 hari ke depan' },
+  { command: 'hariini', description: 'Kuliah dan tenggat hari ini' },
+  { command: 'besok', description: 'Kuliah dan tenggat besok' },
+  { command: 'status', description: 'Kondisi akun dan data' },
   { command: 'start', description: 'Cara menghubungkan akun Biruscraper' },
   { command: 'stop', description: 'Hentikan pengingat tenggat' },
 ] });

@@ -49,7 +49,7 @@ Server tetap memperbarui data walaupun browser ditutup, selama pemilik akun meng
 | 🗓️ **Kalender akademik** | Periode UTS, UAS, remedial, libur, dan daftar ulang sesuai kalender resmi Polinema. |
 | 📊 **Presensi dan KRS** | Rekap alpa, izin, dan sakit per mata kuliah, serta periode cetak KRS. |
 | 🔄 **Sinkronisasi otomatis** | Opsional dan bisa dicabut kapan saja. Data terakhir tetap tampil beserta waktu pemeriksaannya. |
-| 🔔 **Pengingat Telegram** | Opsional. Bot mengirim pesan 24 jam dan 3 jam sebelum tenggat tugas atau kuis yang belum dikirim. |
+| 🔔 **Pengingat Telegram** | Opsional. Bot mengirim pesan 24 jam dan 3 jam sebelum tenggat tugas atau kuis yang belum dikirim, dan menjawab `/tugas`, `/hariini`, `/besok`, serta `/status`. |
 
 ## Cara kerja
 
@@ -202,10 +202,19 @@ Server MCP hanya memegang token agen. Kata sandi dan cookie kampus tetap berada 
 
 Bot mengirim pengingat 24 jam dan 3 jam sebelum tenggat untuk tugas yang belum dikirim atau masih draf, serta kuis yang belum selesai dikerjakan. Pengingat berjalan bersama jadwal `birus-member-sync` setiap 15 menit dan memakai data agenda terakhir, sehingga pesan mencantumkan waktu pemeriksaan status. Beberapa tenggat untuk chat yang sama digabung dalam satu pesan.
 
+Perintah bot membaca data yang sudah tersimpan, tanpa menghubungi Moodle atau SIAKAD:
+
+| Perintah | Isi balasan |
+|---|---|
+| `/tugas` | Tugas dan kuis yang belum dikirim dalam 7 hari ke depan, urut tenggat, dengan tautan Moodle |
+| `/hariini` | Kuliah hari ini dari jadwal SIAKAD dan tenggat yang jatuh hari ini (WIB) |
+| `/besok` | Sama seperti `/hariini`, untuk besok |
+| `/status` | Koneksi SIAKAD, pembaruan terakhir, umur jadwal, jumlah tenggat, dan status pengingat |
+
 1. Buat bot lewat [@BotFather](https://t.me/BotFather). Simpan token di `.env.local` dan variabel lingkungan Vercel saja.
-2. Terapkan [migrasi pengingat Telegram](supabase/migrations/20261203090000_telegram_reminders.sql), lalu jalankan [uji pengingat dua akun](tests/sql/telegram-reminders.sql).
+2. Terapkan [migrasi pengingat Telegram](supabase/migrations/20261203090000_telegram_reminders.sql) dan [migrasi perintah bot](supabase/migrations/20261203120000_telegram_commands.sql), lalu jalankan [uji pengingat dua akun](tests/sql/telegram-reminders.sql) dan [uji perintah bot](tests/sql/telegram-commands.sql).
 3. Isi keempat variabel Telegram di atas, lalu deploy.
-4. Jalankan sekali per domain produksi:
+4. Jalankan sekali per domain produksi, dan ulangi setelah daftar perintah bot berubah:
 
    ```bash
    npm run telegram:webhook -- https://<domain-biruscraper>

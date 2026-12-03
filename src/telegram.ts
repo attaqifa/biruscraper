@@ -31,13 +31,15 @@ export type Reminder = { userId: string; chatId: number; item: string; title: st
 
 const clock = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'short', day: 'numeric', month: 'short',
   hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-const stamp = (iso: string) => clock.format(new Date(iso)) + ' WIB';
-const states = { not_submitted: 'Belum dikirim', draft: 'Masih draf', in_progress: 'Sedang dikerjakan' };
-const clip = (text: string, length: number) => text.length > length ? text.slice(0, length - 1) + '…' : text;
+export const stamp = (iso: string) => clock.format(new Date(iso)) + ' WIB';
+export const states = { not_submitted: 'Belum dikirim', draft: 'Masih draf', in_progress: 'Sedang dikerjakan' };
+export const itemLink = (item: string) => { const [kind, id] = item.split(':'); return `${MOODLE}/mod/${kind}/view.php?id=${id}`; };
+export const clip = (text: string, length: number) => text.length > length ? text.slice(0, length - 1) + '…' : text;
 
-function left(ms: number) {
+export function left(ms: number) {
   const minutes = Math.max(1, Math.ceil(ms / 60_000));
   const hours = Math.floor(minutes / 60);
+  if (hours >= 24) return Math.floor(hours / 24) + ' hari' + (hours % 24 ? ' ' + hours % 24 + ' jam' : '') + ' lagi';
   return (hours ? hours + ' jam' + (minutes % 60 ? ' ' : '') : '') + (minutes % 60 ? minutes % 60 + ' menit' : '') + ' lagi';
 }
 
@@ -45,10 +47,10 @@ function left(ms: number) {
 export function reminderText(items: Reminder[], now: number) {
   const lines = [items.length === 1 ? 'Tenggat ' + left(Date.parse(items[0].dueAt) - now) : items.length + ' tenggat dalam 24 jam'];
   for (const item of items) {
-    const [kind, id] = item.item.split(':');
+    const kind = item.item.split(':')[0];
     lines.push('', clip(item.title, 200), (kind === 'quiz' ? 'Kuis' : 'Tugas') + ' · ' + clip(item.course, 120),
       (kind === 'quiz' ? 'Ditutup ' : 'Tenggat ') + stamp(item.dueAt) + (items.length > 1 ? ' · ' + left(Date.parse(item.dueAt) - now) : ''),
-      states[item.state], `${MOODLE}/mod/${kind}/view.php?id=${id}`);
+      states[item.state], itemLink(item.item));
   }
   const oldest = items.map(item => item.checkedAt).sort((a, b) => Date.parse(a) - Date.parse(b))[0];
   lines.push('', `Status per ${stamp(oldest)}. Ketik /stop untuk menghentikan pengingat.`);
