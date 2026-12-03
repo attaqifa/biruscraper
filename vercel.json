@@ -2,6 +2,7 @@
   "framework": null,
   "buildCommand": "npm run build",
   "outputDirectory": "web/out",
+  "regions": ["sin1"],
   "functions": {
     "api/member.ts": { "maxDuration": 60 },
     "api/assignment.ts": { "maxDuration": 60 },
