@@ -35,7 +35,10 @@ const viewFromUrl = () => {
 const viewUrl = (view: View) => slugs[view] ? '?view=' + slugs[view] : location.pathname;
 
 function Brand() {
-  return <span className="brand"><span className="mark" aria-hidden="true"><i/><i/><i/></span>Biruscraper</span>;
+  // Agenda rows: the dotted top row is the nearest deadline, later rows fade. Same drawing as icon.svg.
+  return <span className="brand"><svg className="mark" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor"
+    strokeWidth="3.2" strokeLinecap="round"><circle cx="9.5" cy="10" r="2.6" fill="currentColor" stroke="none"/>
+    <path d="M15 10h9"/><path d="M8.5 16.5H22" opacity=".72"/><path d="M8.5 23H18" opacity=".45"/></svg>Biruscraper</span>;
 }
 type Action = (input: Record<string, unknown>) => Promise<boolean>;
 function Credentials({ link = false, busy, action }: { link?: boolean; busy: boolean; action: Action }) {

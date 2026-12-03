@@ -22,9 +22,7 @@ a{color:var(--blue);text-underline-offset:3px}
 .top-inner,.brand,.top nav,.header-note,.top nav button,.primary,.date,.aside-heading,.course-filter,.tabs,.filters,.search,.status,.overdue summary{display:flex;align-items:center}
 .top-inner{min-height:70px;justify-content:space-between;gap:12px}
 .brand{gap:10px;font-size:1.26rem;font-weight:740;letter-spacing:-.04em}
-.mark{display:flex;align-items:center;justify-content:center;gap:2px;width:31px;height:31px;border-radius:8px;background:var(--fill);transform:rotate(-5deg)}
-.mark i{display:block;width:4px;height:14px;transform:skewY(-19deg);background:var(--on-fill)}
-.mark i:first-child{height:19px}.mark i:last-child{height:10px}
+.mark{flex:none;width:31px;height:31px;border-radius:8px;background:var(--fill);color:var(--on-fill)}
 .top nav{gap:4px}.top nav button{border:0;background:transparent;gap:7px;color:var(--muted)}.top nav svg{width:17px}
 .top nav button[aria-current=page]{background:var(--soft);color:var(--blue-dark)}
 .header-note,.date{gap:8px;font-size:.88rem;font-weight:560;color:var(--muted)}
