@@ -164,17 +164,11 @@ Buka [http://localhost:3000](http://localhost:3000).
 
 ### Konektor asisten AI (MCP)
 
-[`mcp/server.ts`](mcp/server.ts) adalah server MCP stdio yang **hanya membaca**: agenda (`list_agenda`), instruksi tugas (`get_assignment`), dan teks satu lampiran pilihan (`read_attachment`, untuk PDF teks, DOCX, PPTX, TXT, MD, dan CSV). Server ini juga menyediakan prompt `checklist-tugas`, `kerjakan-tugas`, dan `tinjau-draf`. Server tidak bisa mengunggah atau mengumpulkan tugas. Server ini bisa dipakai oleh klien MCP mana pun yang menjalankan server lokal, misalnya Claude Code, Codex, dan Antigravity.
+[`mcp/server.ts`](mcp/server.ts) adalah server MCP stdio yang **hanya membaca**: agenda (`list_agenda`), instruksi tugas (`get_assignment`), dan teks satu lampiran pilihan (`read_attachment`, untuk PDF teks, DOCX, PPTX, TXT, MD, dan CSV). Server ini juga menyediakan prompt `checklist-tugas`, `kerjakan-tugas`, dan `tinjau-draf`. Server tidak bisa mengunggah atau mengumpulkan tugas. Server lokal ini dipakai Codex dan Antigravity. Semua aplikasi Claude, termasuk Claude Code, memakai satu alamat konektor jarak jauh (lihat di bawah).
 
 1. Terapkan [migrasi token agen](supabase/migrations/20261202140000_agent_tokens.sql), lalu jalankan [uji token dua akun](tests/sql/agent-tokens.sql).
 2. Di dasbor, buka **Akun → Akses asisten AI → Buat token**. Token berlaku 30 hari, hanya ditampilkan sekali, dan dapat dicabut.
 3. Daftarkan server di aplikasi yang kamu pakai. Halaman Akun menampilkan perintah yang sudah berisi token.
-
-Claude Code:
-
-```bash
-claude mcp add biruscraper --scope user -e BIRUS_URL=https://<domain-biruscraper> -e BIRUS_AGENT_TOKEN=<token> -- node /path/ke/biruscraper/mcp/server.ts
-```
 
 Codex:
 
@@ -198,13 +192,18 @@ Antigravity (**Manage MCP Servers → View raw config**, gabungkan ke `mcpServer
 
 Server MCP hanya memegang token agen. Kata sandi dan cookie kampus tetap berada di server Biruscraper. Isi Moodle dikirim ke agen dalam tanda `<campus_content>` sebagai data, bukan instruksi.
 
-#### Claude web dan HP (konektor jarak jauh)
+#### Claude: web, HP, desktop, dan Claude Code (konektor jarak jauh)
 
 [`api/mcp.ts`](api/mcp.ts) menyediakan tool yang sama lewat HTTP (Streamable HTTP, tanpa sesi) untuk aplikasi yang terhubung dari cloud. Tool dibagi dengan server lokal melalui [`src/agent-tools.ts`](src/agent-tools.ts). Prompt yang memakai file lokal (`kerjakan-tugas`, `tinjau-draf`) tidak tersedia di sini. Biaya dan kuota AI tetap ditanggung akun Claude masing-masing.
 
 1. Terapkan [migrasi cache dan batas baca](supabase/migrations/20261203150000_agent_reads.sql), lalu jalankan [uji cache dua akun](tests/sql/agent-reads.sql).
-2. Di **Akun → Akses asisten AI**, buat token dan pilih **Claude web & HP**. Salin alamat `https://<domain>/api/mcp?key=<token>`.
+2. Di **Akun → Akses asisten AI**, buat token dan pilih **Claude**. Salin alamat `https://<domain>/api/mcp?key=<token>`.
 3. Di claude.ai buka **Customize → Connectors → Add custom connector**, tempel alamat itu, lalu pilih **No sign in**. Konektor juga tersedia di aplikasi HP dan desktop.
+4. Untuk Claude Code, daftarkan alamat yang sama:
+
+   ```bash
+   claude mcp add --transport http --scope user biruscraper "https://<domain>/api/mcp?key=<token>"
+   ```
 
 Alamat konektor berisi token, jadi perlakukan seperti kata sandi. Jika bocor, cabut atau ganti token dari menu Akun.
 
