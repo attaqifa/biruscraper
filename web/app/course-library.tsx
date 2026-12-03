@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, BookOpen, ChevronDown, ClipboardList, Download, FileText, Folder, Link2, Search } from 'lucide-react';
 import type { CourseSection, Material, MaterialDetail, TaskHint } from '../../src/course-content.ts';
 import type { MaterialScan } from '../../src/material-tasks.ts';
-import { type Snapshot, type Task, countdown, stamp, submissionLabels } from './model';
+import { type Snapshot, type Task, countdown, courseTones, stamp, submissionLabels } from './model';
+import { CourseDot } from './course-dot';
 import { TaskDetail } from './task-detail';
 import { saveDownload } from './download';
 
@@ -146,12 +147,12 @@ function MaterialRow({ entry, course, task }: { entry: Material; course: string;
   </li>;
 }
 
-function CourseContents({ id, title, tasks }: { id: string; title: string; tasks: Task[] }) {
+function CourseContents({ id, title, tone, tasks }: { id: string; title: string; tone?: number; tasks: Task[] }) {
   const { data, error, retry } = useLibraryData<{ sections: CourseSection[] }>(id);
   const byId = new Map(tasks.map(task => [task.id, task]));
   const courseUrl = `https://lmsslc.polinema.ac.id/course/view.php?id=${id}`;
   return <section aria-label={title} className="course-contents">
-    <div className="course-contents-heading"><h2>{title}</h2><a className="material-source" href={courseUrl} target="_blank" rel="noreferrer">
+    <div className="course-contents-heading"><h2><CourseDot tone={tone}/>{title}</h2><a className="material-source" href={courseUrl} target="_blank" rel="noreferrer">
       Buka kelas di Moodle <ArrowUpRight size={15} aria-hidden="true"/></a></div>
     {error ? <LoadProblem message={error} retry={retry}/> : !data ? <div className="topic-skeleton">
       <p className="library-feedback" role="status">Memuat daftar topik dari Moodle…</p>
@@ -189,7 +190,7 @@ export function CourseLibrary({ snapshot, openSettings }: { snapshot: Snapshot; 
       <label className="library-picker">Mata kuliah<select value={course.course_key} onChange={event => choose(event.target.value)}>
         {courses.map(entry => <option key={entry.course_key} value={entry.course_key}>{entry.name}</option>)}
       </select></label>
-      <CourseContents key={course.course_key} id={course.course_key.slice(7)} title={course.name}
+      <CourseContents key={course.course_key} id={course.course_key.slice(7)} title={course.name} tone={courseTones(snapshot.courses).key(course.course_key)}
         tasks={snapshot.assignments.filter(task => task.course_key === course.course_key)}/>
     </> : <p className="library-feedback">Mata kuliah yang tertaut ke Moodle muncul setelah sinkronisasi agenda.</p>}
   </div>;

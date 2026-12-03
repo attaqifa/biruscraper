@@ -63,6 +63,26 @@ export function nextMeeting(meetings: WeeklySchedule['meetings'], now: number) {
   return next;
 }
 
+// One colour per course across Agenda, Materi, and Akademik. Courses arrive sorted by name, so each keeps its colour
+// for the semester; SIAKAD class titles are matched to Moodle course names loosely.
+export const toneCount = 8;
+const plainName = (name: string) => name.toLocaleLowerCase('id').replace(/[^a-z0-9]+/g, ' ').trim();
+export function courseTones(courses: Pick<Course, 'course_key' | 'name'>[]) {
+  const keys = new Map(courses.map((course, index) => [course.course_key, index % toneCount]));
+  const names = courses.map(course => plainName(course.name));
+  return {
+    key: (key: string) => keys.get(key),
+    title(title: string) {
+      const name = plainName(title);
+      if (!name) return undefined;
+      let index = names.indexOf(name);
+      if (index < 0) index = names.findIndex(other => !!other && (name.includes(other) || other.includes(name)));
+      return index < 0 ? undefined : index % toneCount;
+    },
+  };
+}
+export type CourseTones = ReturnType<typeof courseTones>;
+
 export const groups = ['Lewat tenggat', 'Hari ini', '7 hari ke depan', 'Setelah 7 hari', 'Tanggal tenggat belum terbaca', 'Tanpa tenggat tercantum'];
 export function group(task: Pick<Task, 'due_at' | 'due_text'>, now: number) {
   if (!task.due_at || !Number.isFinite(Date.parse(task.due_at))) return task.due_text ? 4 : 5;

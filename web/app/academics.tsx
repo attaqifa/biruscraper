@@ -1,18 +1,19 @@
 import { ArrowUpRight, CircleAlert, Clock3, RefreshCw } from 'lucide-react';
 import type { CourseAttendance } from '../../src/academics.ts';
-import { stamp, wibDate, type AcademicSnapshot, type Snapshot } from './model';
+import { courseTones, stamp, wibDate, type AcademicSnapshot, type CourseTones, type Snapshot } from './model';
+import { CourseDot } from './course-dot';
 
 const columns = [['unexcused', 'Alpa'], ['excused', 'Izin'], ['sick', 'Sakit']] as const;
 const date = new Intl.DateTimeFormat('id-ID', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
 const duration = (minutes: number) => Math.floor(minutes / 60) + ':' + String(minutes % 60).padStart(2, '0');
 const campus = 'https://siakad.polinema.ac.id/mahasiswa/';
 
-function AttendanceTable({ courses }: { courses: CourseAttendance[] }) {
+function AttendanceTable({ courses, tones }: { courses: CourseAttendance[]; tones: CourseTones }) {
   return <table className="attendance-table">
     <caption>Durasi alpa, izin, dan sakit dalam format jam dan menit (HH:MM).</caption>
     <thead><tr><th scope="col">Mata kuliah</th>{columns.map(([key, label]) => <th key={key} scope="col">{label}</th>)}</tr></thead>
     <tbody>{courses.map(course => <tr key={course.title}>
-      <th scope="row">{course.title}</th>
+      <th scope="row"><CourseDot tone={tones.title(course.title)}/>{course.title}</th>
       {columns.map(([key]) => <td key={key}>{duration(course[key])}</td>)}
     </tr>)}</tbody>
     <tfoot><tr><th scope="row">Total</th>
@@ -64,7 +65,7 @@ export function Academics({ snapshot, disabled, retry, openSettings, refresh }: 
         <h2 id="attendance-heading">Presensi</h2>
         {attendance?.data && <>
           {attendance.data.term !== term && <p>{attendance.data.term}</p>}
-          {attendance.data.courses.length ? <AttendanceTable courses={attendance.data.courses}/>
+          {attendance.data.courses.length ? <AttendanceTable courses={attendance.data.courses} tones={courseTones(snapshot.courses)}/>
             : <p>Belum ada catatan alpa, izin, atau sakit pada semester ini.</p>}
         </>}
         <ReadStatus result={attendance} connected={connected} working={working}/>

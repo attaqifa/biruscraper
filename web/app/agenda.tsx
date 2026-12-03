@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { ArrowUpRight, BookOpen, ChevronDown, CircleAlert, Clock3, RefreshCw, Search } from 'lucide-react';
-import { countdown, group, groups, stamp, statusLabels, todayMeetings, wibDate, type Snapshot } from './model';
+import { countdown, courseTones, group, groups, stamp, statusLabels, todayMeetings, wibDate, type Snapshot } from './model';
 import { MeetingRow, ScheduleDetails, ScheduleNote } from './weekly-schedule';
+import { CourseDot } from './course-dot';
 import { quizActivity, taskActivity, type Activity } from './quiz-agenda';
 import { AcademicCalendar } from './academic-calendar';
 import { TaskDetail } from './task-detail';
@@ -13,8 +14,6 @@ const syncLabels = { idle: 'Menunggu pembaruan pertama', queued: 'Menunggu gilir
 const hours = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const day = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'long', weekday: 'long' });
 const dayMs = 86_400_000;
-const tones = 6;
-const plain = (name: string) => name.toLocaleLowerCase('id').replace(/[^a-z0-9]+/g, ' ').trim();
 
 function timeLabel(iso: string, now: number) {
   const ms = Date.parse(iso);
@@ -35,7 +34,7 @@ function ActivityRow({ item, course, tone, now, openSettings }: {
   return <li className={'task activity' + (item.status === 'submitted' ? ' done' : '')}>
     <div><button className="task-title activity-title" type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
       {item.source.title} <ChevronDown size={14} aria-hidden="true"/></button>
-      <small>{tone !== undefined && <i className={'course-dot tone-' + tone} aria-hidden="true"/>}{task ? 'Tugas' : 'Kuis'} · {course}</small></div>
+      <small><CourseDot tone={tone}/>{task ? 'Tugas' : 'Kuis'} · {course}</small></div>
     <div className={'deadline' + (urgent ? ' urgent' : '')}>{item.due_at ? <>
       <small>{item.timing}</small><time dateTime={item.due_at}>{timeLabel(item.due_at, now)}</time>
       {soon && <small>{countdown(left)}</small>}</> : item.due_text ? <>{item.due_text}<small>Waktu perlu diperiksa</small></> : 'Tanpa tenggat tercantum'}</div>
@@ -61,7 +60,7 @@ export function Agenda({ data, openSettings, refresh, disabled, retry }: { data:
   useEffect(() => { const tick = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(tick); }, []);
   const { account, courses } = data;
   const names = new Map(courses.map(c => [c.course_key, c.name]));
-  const tone = new Map(courses.map((c, i) => [c.course_key, i % tones]));
+  const tones = courseTones(courses);
   const connected = account.connection === 'connected';
   const working = account.sync === 'running' || account.sync === 'queued';
   const started = !!account.last_complete_at || courses.some(c => c.state === 'complete');
@@ -77,22 +76,16 @@ export function Agenda({ data, openSettings, refresh, disabled, retry }: { data:
   const attemptStart = account.last_attempt_at ? Date.parse(account.last_attempt_at) : null;
   const completed = account.sync === 'running' && attemptStart !== null
     ? courses.filter(c => c.state === 'complete' && Date.parse(c.checked_at) >= attemptStart).length : 0;
-  const row = (item: Activity) => <ActivityRow key={item.kind + '-' + item.source.id} item={item} now={now} tone={tone.get(item.source.course_key)}
+  const row = (item: Activity) => <ActivityRow key={item.kind + '-' + item.source.id} item={item} now={now} tone={tones.key(item.source.course_key)}
     course={names.get(item.source.course_key) ?? 'Mata kuliah'} openSettings={connected ? undefined : openSettings}/>;
   const reset = () => { filterCourse(''); filterStatus(''); search(''); };
 
   // Today's timeline: classes and today's deadlines in time order, split by a "now" marker.
-  const meetingTone = (title: string) => {
-    const name = plain(title);
-    const index = courses.findIndex(c => plain(c.name) === name);
-    const loose = index < 0 ? courses.findIndex(c => { const other = plain(c.name); return !!other && (name.includes(other) || other.includes(name)); }) : index;
-    return loose < 0 ? undefined : loose % tones;
-  };
   const meetings = !all && !course && data.schedule?.week ? todayMeetings(data.schedule.week.meetings, now) : [];
   const todayItems = all ? [] : filtered.filter(item => group(item, now) === 1);
   const entries = [
     ...meetings.map(({ meeting, start, end }, n) => ({ at: start, node: <MeetingRow key={'meeting-' + n + '-' + meeting.code}
-      meeting={meeting} start={start} end={end} now={now} tone={meetingTone(meeting.title)}/> })),
+      meeting={meeting} start={start} end={end} now={now} tone={tones.title(meeting.title)}/> })),
     ...todayItems.map(item => ({ at: Date.parse(item.due_at!), node: row(item) })),
   ].sort((a, b) => a.at - b.at);
   const past = entries.filter(entry => entry.at <= now).length;
@@ -103,7 +96,7 @@ export function Agenda({ data, openSettings, refresh, disabled, retry }: { data:
       {entries.length ? <ol className="rows timeline">{entries.slice(0, past).map(entry => entry.node)}
         <li className="now-line">Sekarang {hours.format(now)} WIB</li>{entries.slice(past).map(entry => entry.node)}</ol>
         : <p className="today-empty">{course ? 'Tidak ada tenggat hari ini untuk mata kuliah ini.' : 'Tidak ada kuliah atau tenggat hari ini.'}</p>}
-      {!course && <ScheduleNote schedule={data.schedule} now={now} connected={connected} working={working}/>}
+      {!course && <ScheduleNote schedule={data.schedule} now={now} connected={connected} working={working} tones={tones}/>}
     </section>;
 
   const empty = <div className="empty"><BookOpen/><h2>{all ? 'Tidak ada aktivitas yang cocok' : !started ? 'Menunggu data tugas' : 'Tidak ada aktivitas tertunda pada data yang terbaca'}</h2>
@@ -140,9 +133,9 @@ export function Agenda({ data, openSettings, refresh, disabled, retry }: { data:
           <section key={label} className="day-group"><h2>{heading}</h2><ul className="rows">{items.map(row)}</ul></section>;
       })}{!filtered.length && empty}</>}
     </section><aside className="agenda-reference" aria-label="Referensi akademik">
-      <ScheduleDetails schedule={data.schedule}/><AcademicCalendar now={now}/>
+      <ScheduleDetails schedule={data.schedule} tones={tones}/><AcademicCalendar now={now}/>
       {!!courses.length && <details className="course-checks"><summary>Status mata kuliah<ChevronDown size={16} aria-hidden="true"/></summary><ul className="courses">{courses.map(c => <li key={c.course_key}>
-        <strong>{c.name}</strong><small>{states[c.state]}</small>{c.quiz_scan_complete === false && <small>Pemeriksaan kuis belum lengkap</small>}
+        <strong><CourseDot tone={tones.key(c.course_key)}/>{c.name}</strong><small>{states[c.state]}</small>{c.quiz_scan_complete === false && <small>Pemeriksaan kuis belum lengkap</small>}
         {c.state !== 'complete' && c.last_complete_at && <small>Terakhir lengkap {stamp(c.last_complete_at)}</small>}</li>)}</ul></details>}
     </aside></div></div>;
 }
