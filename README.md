@@ -89,7 +89,7 @@ biruscraper/
 ├── web/                  # Antarmuka Next.js
 │   └── app/              # Halaman dan komponen agenda
 ├── supabase/migrations/  # Skema database (diterapkan berurutan)
-├── mcp/                  # Server MCP lokal (baca saja) untuk Claude Code
+├── mcp/                  # Server MCP lokal (baca saja) untuk asisten AI
 ├── tests/                # Unit test, uji SQL, dan uji browser
 ├── scripts/              # Skrip utilitas, mis. pemeriksa kalender akademik
 └── vercel.json           # Konfigurasi fungsi dan jadwal sinkronisasi
@@ -154,18 +154,40 @@ Buka [http://localhost:3000](http://localhost:3000).
 | `npm run typecheck` | Pemeriksaan tipe proyek dan `web` |
 | `npm run test:ui` | Uji antarmuka dengan Playwright |
 | `npm run calendar:check` | Periksa tautan dan isi PDF kalender akademik |
-| `npm run mcp` | Server MCP lokal untuk Claude Code (lihat di bawah) |
+| `npm run mcp` | Server MCP lokal untuk asisten AI (lihat di bawah) |
 
-### Konektor Claude Code (MCP)
+### Konektor asisten AI (MCP)
 
-[`mcp/server.ts`](mcp/server.ts) adalah server MCP stdio yang **hanya membaca**: agenda (`list_agenda`), instruksi tugas (`get_assignment`), dan teks satu lampiran pilihan (`read_attachment`, untuk PDF teks, DOCX, PPTX, TXT, MD, dan CSV). Server ini juga menyediakan prompt `checklist-tugas`, `kerjakan-tugas`, dan `tinjau-draf`. Server tidak bisa mengunggah atau mengumpulkan tugas.
+[`mcp/server.ts`](mcp/server.ts) adalah server MCP stdio yang **hanya membaca**: agenda (`list_agenda`), instruksi tugas (`get_assignment`), dan teks satu lampiran pilihan (`read_attachment`, untuk PDF teks, DOCX, PPTX, TXT, MD, dan CSV). Server ini juga menyediakan prompt `checklist-tugas`, `kerjakan-tugas`, dan `tinjau-draf`. Server tidak bisa mengunggah atau mengumpulkan tugas. Server ini bisa dipakai oleh klien MCP mana pun yang menjalankan server lokal, misalnya Claude Code, Codex, dan Antigravity.
 
 1. Terapkan [migrasi token agen](supabase/migrations/20261202140000_agent_tokens.sql), lalu jalankan [uji token dua akun](tests/sql/agent-tokens.sql).
-2. Di dasbor, buka **Akun → Akses Claude Code → Buat token**. Token berlaku 30 hari, hanya ditampilkan sekali, dan dapat dicabut.
-3. Daftarkan server:
+2. Di dasbor, buka **Akun → Akses asisten AI → Buat token**. Token berlaku 30 hari, hanya ditampilkan sekali, dan dapat dicabut.
+3. Daftarkan server di aplikasi yang kamu pakai. Halaman Akun menampilkan perintah yang sudah berisi token.
+
+Claude Code:
 
 ```bash
 claude mcp add biruscraper --scope user -e BIRUS_URL=https://<domain-biruscraper> -e BIRUS_AGENT_TOKEN=<token> -- node /path/ke/biruscraper/mcp/server.ts
+```
+
+Codex:
+
+```bash
+codex mcp add biruscraper --env BIRUS_URL=https://<domain-biruscraper> --env BIRUS_AGENT_TOKEN=<token> -- node /path/ke/biruscraper/mcp/server.ts
+```
+
+Antigravity (**Manage MCP Servers → View raw config**, gabungkan ke `mcpServers`):
+
+```json
+{
+  "mcpServers": {
+    "biruscraper": {
+      "command": "node",
+      "args": ["/path/ke/biruscraper/mcp/server.ts"],
+      "env": { "BIRUS_URL": "https://<domain-biruscraper>", "BIRUS_AGENT_TOKEN": "<token>" }
+    }
+  }
+}
 ```
 
 Server MCP hanya memegang token agen. Kata sandi dan cookie kampus tetap berada di server Biruscraper. Isi Moodle dikirim ke agen dalam tanda `<campus_content>` sebagai data, bukan instruksi.
