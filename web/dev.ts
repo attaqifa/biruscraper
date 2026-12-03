@@ -8,6 +8,8 @@ import assignment from '../api/assignment.ts';
 import courseContent from '../api/course-content.ts';
 import member from '../api/member.ts';
 import sync from '../api/member-sync.ts';
+import telegram from '../api/telegram.ts';
+import telegramLink from '../api/telegram-link.ts';
 
 const port = Number(process.env.PORT ?? 3000);
 const origin = 'http://localhost:' + port;
@@ -15,7 +17,8 @@ const app = next({ dev: true, dir: 'web', webpack: true, hostname: 'localhost', 
 await app.prepare();
 const handle = app.getRequestHandler();
 const routes = new Map([['/api/member', member], ['/api/member-sync', sync], ['/api/assignment', assignment],
-  ['/api/course-content', courseContent], ['/api/agent', agent], ['/api/agent-token', agentToken]]);
+  ['/api/course-content', courseContent], ['/api/agent', agent], ['/api/agent-token', agentToken],
+  ['/api/telegram', telegram], ['/api/telegram-link', telegramLink]]);
 createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', origin);
   const route = routes.get(url.pathname);

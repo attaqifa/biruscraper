@@ -30,6 +30,7 @@ a{color:var(--blue);text-underline-offset:3px}
 .header-note,.date{gap:8px;font-size:.88rem;font-weight:560;color:var(--muted)}
 .skip{position:absolute;left:-100vw}.skip:focus{left:8px;top:8px;background:var(--surface);padding:10px;z-index:5}
 .primary{justify-content:center;gap:9px;background:var(--fill);color:var(--on-fill);border-color:var(--fill);min-height:46px}.primary:hover{background:var(--fill-hover);border-color:var(--fill-hover)}
+a.primary{display:inline-flex;vertical-align:middle;border:1px solid var(--fill);border-radius:var(--radius);padding:.65rem 1rem;font-weight:620;text-decoration:none}
 .login{display:grid;grid-template-columns:1fr 1fr;max-width:1110px;margin:clamp(32px,7vh,90px) auto;min-height:560px;border:1px solid var(--line);background:var(--surface);border-radius:16px;overflow:hidden}
 .cover{position:relative;isolation:isolate;overflow:hidden;background:#183fa2;color:#fff;padding:clamp(28px,4vw,60px);display:flex;flex-direction:column;justify-content:space-between;gap:30px}
 .cover h2{font-size:clamp(2.5rem,4.7vw,4.8rem);font-weight:580}.cover p{color:#e3ebff;max-width:30ch;margin-top:15px}

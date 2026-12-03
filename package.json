@@ -11,6 +11,7 @@
     "build": "next build web --webpack",
     "test:ui": "playwright test",
     "calendar:check": "node scripts/check-academic-calendar.ts",
+    "telegram:webhook": "node --env-file-if-exists=.env.local scripts/set-telegram-webhook.ts",
     "test": "node --test tests/*.test.ts",
     "typecheck": "tsc --noEmit && tsc --project web --noEmit",
     "mcp": "node mcp/server.ts"

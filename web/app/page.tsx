@@ -6,6 +6,7 @@ import { AgentAccess } from './agent-access';
 import { Agenda } from './agenda';
 import { Academics } from './academics';
 import { CourseLibrary } from './course-library';
+import { TelegramReminders } from './telegram-reminders';
 import { ThemeSetting } from './theme-setting';
 import { type Snapshot } from './model';
 
@@ -161,6 +162,7 @@ export default function Page() {
             <><p>{snapshot.account.connection === 'reconnect' ? 'SIAKAD meminta verifikasi ulang. Masukkan akun yang sama untuk melanjutkan.' : 'Hubungkan akun untuk memperbarui agenda, presensi, dan KRS.'}</p>
               <Credentials link busy={busy} action={action}/></>}</section>
           <AgentAccess request={request} message={message}/>
+          <TelegramReminders request={request} message={message}/>
           <ThemeSetting/>
           <section><h2>Sesi perangkat</h2><p>Keluar mengakhiri sesi Biruscraper di perangkat ini.</p><button disabled={busy} onClick={() => action({ action: 'logout' })}>Keluar</button></section></section> :
         <>{warning}{view === 'materials' ? <CourseLibrary snapshot={snapshot} openSettings={() => navigate('settings')}/>

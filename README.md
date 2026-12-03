@@ -49,6 +49,7 @@ Server tetap memperbarui data walaupun browser ditutup, selama pemilik akun meng
 | 🗓️ **Kalender akademik** | Periode UTS, UAS, remedial, libur, dan daftar ulang sesuai kalender resmi Polinema. |
 | 📊 **Presensi dan KRS** | Rekap alpa, izin, dan sakit per mata kuliah, serta periode cetak KRS. |
 | 🔄 **Sinkronisasi otomatis** | Opsional dan bisa dicabut kapan saja. Data terakhir tetap tampil beserta waktu pemeriksaannya. |
+| 🔔 **Pengingat Telegram** | Opsional. Bot mengirim pesan 24 jam dan 3 jam sebelum tenggat tugas atau kuis yang belum dikirim. |
 
 ## Cara kerja
 
@@ -125,8 +126,12 @@ Isi `.env.local` hanya di perangkat pribadi. Jangan commit berkas ini.
 | `BIRUS_CAMPUS_LOGIN_ENABLED` | Isi `1` setelah migrasi login diterapkan. |
 | `BIRUS_M3_ENABLED` | Isi `1` untuk menjalankan pekerja sinkronisasi. |
 | `BIRUS_M5_ENABLED` | Isi `1` untuk mengizinkan sinkronisasi terjadwal. |
+| `BIRUS_TELEGRAM_ENABLED` | Isi `1` setelah migrasi pengingat Telegram diterapkan. |
+| `TELEGRAM_BOT_TOKEN` | Token bot dari BotFather. Hanya dipakai di server. |
+| `TELEGRAM_BOT_USERNAME` | Username bot tanpa `@`, misalnya `BiruscraperBot`. |
+| `TELEGRAM_WEBHOOK_SECRET` | 32–256 karakter `A-Z`, `a-z`, `0-9`, `_`, atau `-`. Telegram mengirimkannya di setiap webhook. |
 
-Buat `BIRUS_CREDENTIAL_KEY` dengan:
+Buat `BIRUS_CREDENTIAL_KEY` dan `TELEGRAM_WEBHOOK_SECRET` dengan:
 
 ```bash
 node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
@@ -155,6 +160,7 @@ Buka [http://localhost:3000](http://localhost:3000).
 | `npm run test:ui` | Uji antarmuka dengan Playwright |
 | `npm run calendar:check` | Periksa tautan dan isi PDF kalender akademik |
 | `npm run mcp` | Server MCP lokal untuk asisten AI (lihat di bawah) |
+| `npm run telegram:webhook -- https://<domain>` | Arahkan webhook dan menu perintah bot Telegram ke deployment |
 
 ### Konektor asisten AI (MCP)
 
@@ -192,6 +198,21 @@ Antigravity (**Manage MCP Servers → View raw config**, gabungkan ke `mcpServer
 
 Server MCP hanya memegang token agen. Kata sandi dan cookie kampus tetap berada di server Biruscraper. Isi Moodle dikirim ke agen dalam tanda `<campus_content>` sebagai data, bukan instruksi.
 
+### Pengingat Telegram
+
+Bot mengirim pengingat 24 jam dan 3 jam sebelum tenggat untuk tugas yang belum dikirim atau masih draf, serta kuis yang belum selesai dikerjakan. Pengingat berjalan bersama jadwal `birus-member-sync` setiap 15 menit dan memakai data agenda terakhir, sehingga pesan mencantumkan waktu pemeriksaan status. Beberapa tenggat untuk chat yang sama digabung dalam satu pesan.
+
+1. Buat bot lewat [@BotFather](https://t.me/BotFather). Simpan token di `.env.local` dan variabel lingkungan Vercel saja.
+2. Terapkan [migrasi pengingat Telegram](supabase/migrations/20261203090000_telegram_reminders.sql), lalu jalankan [uji pengingat dua akun](tests/sql/telegram-reminders.sql).
+3. Isi keempat variabel Telegram di atas, lalu deploy.
+4. Jalankan sekali per domain produksi:
+
+   ```bash
+   npm run telegram:webhook -- https://<domain-biruscraper>
+   ```
+
+5. Di dasbor, buka **Akun → Pengingat Telegram → Hubungkan Telegram**, lalu tekan **Start** di chat bot. Tautan berlaku 10 menit dan hanya bisa dipakai sekali. Ketik `/stop` di chat bot atau tekan **Putuskan Telegram** untuk berhenti.
+
 ## Pengujian
 
 ```bash
@@ -217,6 +238,7 @@ Proyek ini disiapkan untuk [Vercel](https://vercel.com/):
 - Database hanya menyimpan hash token sesi. Row Level Security aktif, dan tabel pribadi hanya diakses melalui server.
 - Memutus koneksi menghapus kredensial dan antrean sinkronisasi. Riwayat data tetap bisa dibaca pemiliknya.
 - Login dibatasi jumlah percobaannya per identitas dan secara keseluruhan.
+- Pengingat Telegram hanya menyimpan ID chat. Judul tugas, nama mata kuliah, dan tenggat yang dikirim sebagai pesan melewati server Telegram. Database hanya menyimpan hash kode penautan, dan webhook menolak permintaan tanpa secret yang cocok.
 
 Temukan celah keamanan? Mohon laporkan secara pribadi kepada pemelihara, jangan lewat issue publik.
 
@@ -231,7 +253,7 @@ Temukan celah keamanan? Mohon laporkan secara pribadi kepada pemelihara, jangan 
 - [x] Presensi dan KRS
 - [ ] Nilai dan KHS
 - [ ] Jadwal ujian per kelas
-- [ ] Pengingat tenggat
+- [x] Pengingat tenggat lewat Telegram
 
 ## Kontribusi
 
