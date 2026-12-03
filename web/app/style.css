@@ -107,7 +107,7 @@ a.primary{display:inline-flex;vertical-align:middle;border:1px solid var(--fill)
 .day-group{margin:30px 0}.day-group h2{margin-bottom:8px;font-size:1.12rem}.day-group h2 span{vertical-align:middle}
 .rows,.courses{list-style:none;padding:0}
 .task{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(125px,.85fr) minmax(135px,.9fr);gap:16px;border-bottom:1px solid var(--line);padding:17px 0;align-items:start;font-size:.9rem;overflow-wrap:anywhere}
-.task-title{color:var(--ink);text-decoration:none;font-weight:680;font-size:1.01rem;line-height:1.35}.task-title svg{margin-left:4px;color:var(--blue);vertical-align:middle}.task-title:hover{text-decoration:underline;color:var(--blue)}
+.task-title{color:var(--ink);text-decoration:none;font-weight:680;font-size:1.01rem;line-height:1.35}.task-title svg{margin-left:4px;color:var(--blue);vertical-align:middle}.task-title:hover{color:var(--blue)}.nowrap{white-space:nowrap}
 .task small{font-size:.8rem}.deadline{line-height:1.5}.status{display:inline-flex;align-items:center;font-size:.77rem;line-height:1.4;gap:2px;padding:3px 7px;border-radius:5px;background:var(--chip);color:var(--chip-ink);font-weight:640}
 .quiz-agenda{margin-bottom:24px}
 .quiz-agenda h2{margin-bottom:6px}
@@ -132,8 +132,8 @@ a.primary{display:inline-flex;vertical-align:middle;border:1px solid var(--fill)
 .task-attachments{display:grid;justify-items:start;gap:4px;list-style:none;padding:0}
 .task-attachments li{max-width:100%}
 .task-attachments button{display:flex;align-items:center;gap:8px;max-width:100%;min-height:44px;padding:6px 9px;color:var(--blue);font-size:.85rem;text-align:left;overflow-wrap:anywhere}
-.task-detail-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 12px;margin-top:8px}
-.task-detail-footer a{display:inline-flex;align-items:center;gap:4px;min-height:44px;font-size:.83rem}
+.task-detail-source{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 12px;margin-bottom:4px}
+.task-detail-source a{display:inline-flex;align-items:center;gap:4px;min-height:44px;font-size:.83rem}
 .course-library{max-width:960px}
 .library-picker{display:grid;gap:6px;max-width:460px;margin-bottom:26px;font-size:.85rem;font-weight:650}
 .library-picker select{width:100%;font-weight:560}
@@ -200,7 +200,8 @@ aside button[aria-pressed=true]{background:var(--soft);color:var(--blue-dark)}as
 .activity .deadline small:first-child { margin:0 }
 .activity .deadline time { font-weight:650 }
 .activity .urgent, .activity .urgent small, .material-task .urgent { color:var(--danger) }
-.verify-task { display:inline-flex; align-items:center; gap:3px; min-height:36px; font-size:.85rem }
+/* Every row opens Moodle directly; the visible word stays short, the accessible name carries the title. */
+.row-moodle { display:flex; width:fit-content; align-items:center; gap:3px; min-height:44px; font-size:.85rem }
 .verify-summary { min-height:44px; color:var(--blue-dark); text-align:left }
 .agenda-reference { min-width:0; overflow-wrap:anywhere; padding:0; background:transparent }
 .agenda-reference .schedule-reference { background:transparent; border:0; margin:0 }
@@ -218,6 +219,7 @@ aside button[aria-pressed=true]{background:var(--soft);color:var(--blue-dark)}as
   .activity .deadline { display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 6px }
   .activity > div:nth-child(3) { max-width:none; display:flex; flex-wrap:wrap; align-items:center; gap:2px 10px }
   .activity > div:nth-child(3) small { margin:0 }
+  .row-moodle { display:inline-flex }
   .agenda-reference { border-top:1px solid var(--line); border-radius:0; padding-top:12px }
 }
 
@@ -239,7 +241,10 @@ aside button[aria-pressed=true]{background:var(--soft);color:var(--blue-dark)}as
 .next-when time { font-weight:650 }
 .next-open { grid-column:2; grid-row:1/span 2; gap:6px }
 .agenda-filters .verify-summary { flex:0 1 auto }
-@media (min-width:741px) { .workspace { row-gap:18px } .workspace > .next-up, .workspace > .list-pane { grid-column:1 } .agenda-reference { grid-column:2; grid-row:1/span 2 } }
+@media (min-width:741px) { .workspace { row-gap:18px } .workspace > .next-up, .workspace > .list-pane { grid-column:1 } .agenda-reference { grid-column:2; grid-row:1/span 2; position:sticky; top:24px; align-self:start; max-height:calc(100vh - 48px); overflow-y:auto; overscroll-behavior:contain; padding:2px 4px; margin:-2px -4px } }
+/* Akun copy reads as prose: cap the measure and avoid one-word last lines. */
+p { text-wrap:pretty }
+.settings p { max-width:70ch }
 @media (max-width:600px) { .next-item { grid-template-columns:1fr } .next-open { grid-column:auto; grid-row:auto; justify-self:stretch; justify-content:center } }
 
 /* One status vocabulary, coloured only where it asks for action. */

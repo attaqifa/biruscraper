@@ -42,23 +42,28 @@ function ActivityRow({ item, course, tone, now, openSettings }: {
   const chip = statusChip(item, now);
   const urgent = soon && chip.className.endsWith(' soon');
   const grade = task?.grading_text;
+  const verify = task?.submission === 'unknown';
+  // Keep the chevron glued to the last word so it never wraps onto a line of its own.
+  const words = item.source.title.trim().split(/\s+/);
+  const last = words.pop();
   return <li className={'task activity' + (item.status === 'submitted' ? ' done' : '')}>
     <div><button className="task-title activity-title" type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-      {item.source.title} <ChevronDown size={14} aria-hidden="true"/></button>
+      {words.length ? words.join(' ') + ' ' : ''}<span className="nowrap">{last}<ChevronDown size={14} aria-hidden="true"/></span></button>
       <small><CourseDot tone={tone}/>{task ? 'Tugas' : 'Kuis'} · {course}</small></div>
     <div className={'deadline' + (urgent ? ' urgent' : '')}>{item.due_at ? <>
       <small>{item.timing}</small><time dateTime={item.due_at}>{timeLabel(item.due_at, now)}</time>
       {soon && <small>{countdown(left)}</small>}</> : item.due_text ? <>{item.due_text}<small>Waktu perlu diperiksa</small></> : 'Tanpa tenggat tercantum'}</div>
     <div><span className={chip.className}>{chip.label}</span>
       {item.kind === 'quiz' && item.timing !== 'Buka' && <small>{item.access}</small>}
-      {task?.submission === 'unknown' && <a className="verify-task" href={href} target="_blank" rel="noreferrer">Cek di Moodle <ArrowUpRight size={13} aria-hidden="true"/></a>}
-      {grade && <small>{grade.toLowerCase() === 'not graded' ? 'Belum dinilai' : grade.toLowerCase() === 'graded' ? 'Sudah dinilai' : grade}</small>}</div>
+      {grade && <small>{grade.toLowerCase() === 'not graded' ? 'Belum dinilai' : grade.toLowerCase() === 'graded' ? 'Sudah dinilai' : grade}</small>}
+      <a className="row-moodle" href={href} target="_blank" rel="noreferrer" aria-label={(verify ? 'Cek ' : 'Buka ') + item.source.title + ' di Moodle'}>
+        {verify ? 'Cek di Moodle' : 'Moodle'}<ArrowUpRight size={13} aria-hidden="true"/></a></div>
     {expanded && task && <TaskDetail task={task} href={href} openSettings={openSettings}/>}
     {expanded && quiz && <div className="task-detail">
+      <div className="task-detail-source"><a href={href} target="_blank" rel="noreferrer">Buka di Moodle <ArrowUpRight size={14} aria-hidden="true"/></a>
+        <small>Diperiksa {stamp(quiz.checked_at)}</small></div>
       <p>Buka · {quiz.opens_at ? stamp(quiz.opens_at) : quiz.opens_text ?? 'Waktu belum terbaca'}</p>
-      <p>Tutup · {quiz.closes_at ? stamp(quiz.closes_at) : quiz.closes_text ?? 'Waktu belum terbaca'}</p>
-      <div className="task-detail-footer"><small>Diperiksa {stamp(quiz.checked_at)}</small>
-        <a href={href} target="_blank" rel="noreferrer">Buka di Moodle <ArrowUpRight size={14} aria-hidden="true"/></a></div></div>}
+      <p>Tutup · {quiz.closes_at ? stamp(quiz.closes_at) : quiz.closes_text ?? 'Waktu belum terbaca'}</p></div>}
   </li>;
 }
 

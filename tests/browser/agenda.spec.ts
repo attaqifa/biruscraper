@@ -147,6 +147,7 @@ test('agenda kuis menampilkan WIB, tautan Moodle, dan riwayat yang bisa dibuka',
   await expect(panel.getByText('45 menit lagi')).toBeVisible();
   await panel.getByRole('button', { name: 'Kuis indeks dan kueri' }).click();
   await expect(panel.getByRole('link', { name: 'Buka di Moodle' })).toHaveAttribute('href', 'https://lmsslc.polinema.ac.id/mod/quiz/view.php?id=1');
+  await expect(panel.getByRole('link', { name: 'Buka Kuis indeks dan kueri di Moodle' })).toHaveAttribute('href', 'https://lmsslc.polinema.ac.id/mod/quiz/view.php?id=1');
   await panel.getByRole('button', { name: 'Kuis indeks dan kueri' }).click();
   await expect(page.getByRole('button', { name: 'Tugas normalisasi' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
@@ -164,7 +165,7 @@ test('agenda kuis menampilkan WIB, tautan Moodle, dan riwayat yang bisa dibuka',
   await expect(panel.getByRole('button', { name: 'Kuis indeks dan kueri' })).toHaveCount(0);
   await panel.getByRole('button', { name: 'Status 1 tugas belum diketahui' }).click();
   await expect(panel.locator('.activity-title')).toHaveText(['Tugas normalisasi']);
-  await expect(panel.getByRole('link', { name: 'Cek di Moodle' })).toHaveAttribute('href', /assign\/view\.php\?id=21$/);
+  await expect(panel.getByRole('link', { name: 'Cek Tugas normalisasi di Moodle' })).toHaveAttribute('href', /assign\/view\.php\?id=21$/);
 });
 
 test('riwayat kosong dan koneksi kedaluwarsa memberi tindakan yang sesuai', async ({ page }) => {
