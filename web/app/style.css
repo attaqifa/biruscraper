@@ -183,7 +183,6 @@ aside button[aria-pressed=true]{background:var(--soft);color:var(--blue-dark)}as
 .agent-access h3{margin:30px 0 4px;font-size:.98rem;letter-spacing:-.01em}
 .agent-clients{flex-wrap:wrap;column-gap:clamp(14px,4vw,22px)}.agent-clients button{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}.agent-clients img{flex:none}
 .agent-fresh{margin:16px 0 0;padding:11px 14px;border-radius:var(--radius);background:var(--note-bg);color:var(--note-ink);font-size:.9rem}.agent-fresh strong{color:inherit}
-.agent-note{margin:14px 0 0;font-size:.88rem}
 .agent-step{margin-top:22px}.agent-step>strong{display:block;font-size:.95rem}.agent-step>p{margin:3px 0 0;font-size:.92rem}
 .snippet{margin-top:10px;border-radius:var(--radius);background:var(--sunk)}
 .snippet-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 4px 0 12px;color:var(--muted);font-size:.8rem;font-weight:620}

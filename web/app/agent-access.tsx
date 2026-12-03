@@ -27,7 +27,7 @@ const clients: Record<'claude' | 'codex' | 'antigravity', { label: string; setup
 type Client = keyof typeof clients;
 
 // Official app logos from LobeHub Icons (MIT), served from public/agents/.
-const logos: Record<Client, string> = { claude: 'claude', codex: 'codex', antigravity: 'antigravity' };
+const logos: Record<Client, string> = { claude: 'claude-code', codex: 'codex', antigravity: 'antigravity' };
 
 /** Marks placeholders such as <token> and <path-repo> so it is clear what still has to be filled in. */
 const slots = (text: string) => text.split(/(<[a-z-]+>)/).map((part, i) => i % 2 ? <span key={i} className="slot">{part}</span> : part);
@@ -86,20 +86,19 @@ export function AgentAccess({ request, message }: { request: Request; message: (
       <button disabled={busy} onClick={() => run('issue')}>Ganti token</button> <button className="danger" disabled={busy} onClick={() => run('revoke')}>Cabut token</button></> :
       <button disabled={busy} onClick={() => run('issue')}>Buat token</button>}
 
-    <h3 id="agent-apps">Pasang di aplikasi</h3>
-    <div className="tabs agent-clients" role="group" aria-labelledby="agent-apps">
-      {(Object.keys(clients) as Client[]).map(id => <button key={id} type="button" aria-pressed={client === id} onClick={() => setClient(id)}>
-        <img src={`/agents/${logos[id]}.svg`} alt="" width={18} height={18}/>{clients[id].label}</button>)}
-    </div>
-    {/* The token is shown only once; otherwise every snippet keeps a <token> placeholder. */}
-    {issued ? <p className="agent-fresh" role="status"><strong>Salin sekarang.</strong> Token tidak akan ditampilkan lagi.</p>
-      : status && <p className="agent-note">{status.token
-        ? <>Token hanya ditampilkan sekali. Ganti <span className="slot">{'<token>'}</span> dengan token yang sudah kamu simpan, atau tekan Ganti token untuk mendapat yang baru.</>
-        : <>Tekan Buat token, lalu <span className="slot">{'<token>'}</span> di bawah terisi otomatis.</>}</p>}
-    {clients[client].setups.map(item => <div key={client + item.label} className="agent-step">
-      {item.title && <strong>{item.title}</strong>}
-      <p>{item.how}</p>
-      <Snippet key={issued ?? ''} label={item.label} text={item.code(location.origin, issued ?? '<token>')}/>
-    </div>)}
+    {/* The setup appears only right after a token is made: the one time the token itself can be shown. */}
+    {issued && <>
+      <h3 id="agent-apps">Pasang di aplikasi</h3>
+      <div className="tabs agent-clients" role="group" aria-labelledby="agent-apps">
+        {(Object.keys(clients) as Client[]).map(id => <button key={id} type="button" aria-pressed={client === id} onClick={() => setClient(id)}>
+          <img src={`/agents/${logos[id]}.svg`} alt="" width={18} height={18}/>{clients[id].label}</button>)}
+      </div>
+      <p className="agent-fresh" role="status"><strong>Salin sekarang.</strong> Token tidak akan ditampilkan lagi.</p>
+      {clients[client].setups.map(item => <div key={client + item.label} className="agent-step">
+        {item.title && <strong>{item.title}</strong>}
+        <p>{item.how}</p>
+        <Snippet key={issued} label={item.label} text={item.code(location.origin, issued)}/>
+      </div>)}
+    </>}
   </section>;
 }
