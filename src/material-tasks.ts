@@ -148,7 +148,7 @@ function joinParts(parts: Part[]) {
 }
 
 /** Reads the readable text of one file so an agent can summarise it; binary content never leaves the server. */
-export async function readMaterialText(response: Response, name: string, signal: AbortSignal): Promise<MaterialText | null> {
+export async function readMaterialText(response: Response, name: string, signal: AbortSignal, window: Window = 'first'): Promise<MaterialText | null> {
   const kind = fileKind(response, name, true);
   if (!kind) { await response.body?.cancel(); return null; }
   const bytes = await readBytes(response);
@@ -160,12 +160,12 @@ export async function readMaterialText(response: Response, name: string, signal:
       return { text, truncated, coverage: 'Seluruh teks dibaca.' };
     }
     if (kind === 'pdf') {
-      const { parts, scanned, unreadable } = await pdfParts(bytes, signal, 'first');
+      const { parts, scanned, unreadable } = await pdfParts(bytes, signal, window);
       const { text, truncated } = joinParts(parts);
       const coverage = `Dibaca ${scanned}.` + (unreadable ? ` ${unreadable} halaman tanpa teks (mungkin gambar atau hasil pindai).` : '');
       return { text, truncated, coverage };
     }
-    const office = officeParts(bytes, kind, 'first');
+    const office = officeParts(bytes, kind, window);
     if (!office) return { text: '', coverage: 'Isi dokumen terlalu besar untuk dibaca.', truncated: true };
     return { ...joinParts(office.parts), coverage: office.coverage };
   } catch (error) {

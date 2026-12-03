@@ -39,7 +39,7 @@ function officialUrl(value: string, base: URL) {
   return url?.origin === MOODLE && !url.username && !url.password ? url : null;
 }
 
-function materialText($: CheerioAPI, scope: Element[], base: URL) {
+function materialText($: CheerioAPI, scope: Element[], base: URL, includeText = false) {
   const content = $(scope).clone();
   content.find('script,style,template,[hidden],.accesshide,.sr-only').remove();
   const links = new Map<string, TaskLink>();
@@ -53,7 +53,9 @@ function materialText($: CheerioAPI, scope: Element[], base: URL) {
   content.find('br').replaceWith('\n');
   content.find('p,li,div,h1,h2,h3,h4,h5,h6,tr').append('\n');
   const lines = content.toArray().flatMap(node => $(node).text().split('\n'));
-  return { hints: taskHints(lines), embedded: [...links.values()] };
+  const text = includeText ? lines.map(compact).filter(Boolean).join('\n') : '';
+  return { hints: taskHints(lines), embedded: [...links.values()],
+    ...(includeText ? { text: text.slice(0, 60_000), truncated: text.length > 60_000 } : {}) };
 }
 
 function requireMoodle(page: Page, $: CheerioAPI) {
@@ -129,7 +131,7 @@ export function materialAsset(value: string, base: URL, kind: 'resource' | 'fold
   return { id: createHash('sha256').update(url.href).digest('base64url'), name, url };
 }
 
-export function materialDetail(page: Page, courseId: string, entry: { id: string; kind: 'folder' | 'page' }) {
+export function materialDetail(page: Page, courseId: string, entry: { id: string; kind: 'folder' | 'page' }, includeText = false) {
   const $ = load(page.body);
   requireMoodle(page, $);
   if (page.url.pathname !== `/mod/${entry.kind}/view.php` || page.url.searchParams.get('id') !== entry.id
@@ -137,13 +139,15 @@ export function materialDetail(page: Page, courseId: string, entry: { id: string
   const root = $('#region-main');
   const scope = entry.kind === 'page' ? root.find('.generalbox,.page-content,#intro') : root.find('#intro,.foldertree');
   if (root.length !== 1) return null;
+  const details = scope.toArray();
+  const textScope = details.filter(node => !details.some(other => other !== node && $(node).parents().toArray().includes(other)));
   const files = new Map<string, Asset>();
   scope.find('a[href],object[data],iframe[src],embed[src]').each((_, element) => {
     const value = $(element).attr('href') ?? $(element).attr('data') ?? $(element).attr('src') ?? '';
     const asset = materialAsset(value, page.url, entry.kind);
     if (asset) files.set(asset.id, asset);
   });
-  return { ...materialText($, scope.toArray(), page.url), files: [...files.values()] };
+  return { ...materialText($, includeText ? textScope : details, page.url, includeText), files: [...files.values()] };
 }
 
 export async function openCourse(session: CampusSession, credentials: { nim: string; password: string }, courseId: string) {

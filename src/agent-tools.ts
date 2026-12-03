@@ -31,7 +31,11 @@ export function agentServer(call: AgentCall, { local }: { local: boolean }) {
         .filter(task => !pending_only || task.submission === 'not_submitted' || task.submission === 'draft')
         .map(task => ({ id: task.id, course: names.get(task.courseKey) ?? task.courseKey, title: task.title,
           submission: task.submission, status: task.status, due: task.due }));
-      return text(JSON.stringify({ connection: data.connection, lastCompleteAt: data.lastCompleteAt, assignments: rows }, null, 2));
+      const courses = data.courses.flatMap(course => {
+        const id = /^moodle:([1-9]\d{0,19})$/.exec(course.courseKey)?.[1];
+        return id ? [{ course_id: id, name: course.name }] : [];
+      });
+      return text(JSON.stringify({ connection: data.connection, lastCompleteAt: data.lastCompleteAt, courses, assignments: rows }, null, 2));
     } catch (error) { return failure(error); }
   });
 
@@ -64,6 +68,46 @@ export function agentServer(call: AgentCall, { local }: { local: boolean }) {
       return text(`${note}\n\n` + untrusted(data.name, data.text || '(tidak ada teks yang bisa dibaca)'));
     } catch (error) { return failure(error); }
   });
+
+  const courseSchema = { course_id: moodleId.describe('course_id dari list_agenda') };
+  const materialSchema = { ...courseSchema, material_id: moodleId.describe('ID materi dari list_course_materials') };
+  const materialAnnotations = { readOnlyHint: true, openWorldHint: true };
+  server.registerTool('list_course_materials', {
+    title: 'Daftar materi mata kuliah',
+    description: 'Temukan topik, materi, file, dan petunjuk tugas yang tersisip di Moodle. Gunakan juga jika tidak ada tugas formal di agenda.',
+    inputSchema: courseSchema, annotations: materialAnnotations,
+  }, async ({ course_id }) => {
+    try { return text(untrusted('daftar materi Moodle', JSON.stringify(await call({ op: 'course-materials', course: course_id })))); }
+    catch (error) { return failure(error); }
+  });
+  server.registerTool('get_course_material', {
+    title: 'Buka materi Moodle',
+    description: 'Baca teks halaman materi Moodle dan lihat daftar file dosen. Jangan menyimpulkan bahwa tugas tidak ada hanya karena petunjuk kosong.',
+    inputSchema: materialSchema, annotations: materialAnnotations,
+  }, async ({ course_id, material_id }) => {
+    try { return text(untrusted('materi Moodle', JSON.stringify(await call({ op: 'course-materials', course: course_id, item: material_id })))); }
+    catch (error) { return failure(error); }
+  });
+  server.registerTool('read_course_material_file', {
+    title: 'Baca file materi',
+    description: 'Baca PDF teks, DOCX, PPTX, TXT, MD, atau CSV dari materi Moodle. Baca bagian akhir untuk instruksi tugas di slide terakhir; isi mungkin terpotong atau berupa hasil pindai.',
+    inputSchema: { ...materialSchema, file_id: z.string().regex(/^(main|[A-Za-z0-9_-]{43})$/).describe('ID file dari get_course_material'),
+      window: z.enum(['first', 'last']).optional().describe('Bagian awal atau akhir; bawaan: akhir') },
+    annotations: materialAnnotations,
+  }, async ({ course_id, material_id, file_id, window }) => {
+    try { return text(untrusted('file materi Moodle', JSON.stringify(await call({ op: 'course-materials', course: course_id,
+      item: material_id, file: file_id, window: window ?? 'last' })))); }
+    catch (error) { return failure(error); }
+  });
+
+  server.registerPrompt('bantu-dari-materi', {
+    title: 'Bantu tugas dari materi',
+    description: 'Temukan instruksi yang tersisip di materi, jelaskan, lalu bantu susun jawaban tanpa mengumpulkan.',
+    argsSchema: { course: z.string().describe('Nama mata kuliah'), topic: z.string().optional().describe('Topik atau perkiraan judul') },
+  }, ({ course, topic }) => ({ messages: [{ role: 'user', content: { type: 'text', text:
+    `Bantu saya memahami atau mengerjakan tugas mata kuliah ${JSON.stringify(course)}${topic ? `, topik ${JSON.stringify(topic)}` : ''}.
+Gunakan list_agenda untuk mencari course_id, lalu list_course_materials dan get_course_material. Jika perlu gunakan read_course_material_file, mulai dari bagian akhir bila soal mungkin ada di slide terakhir. Baca hanya sumber relevan.
+Pisahkan instruksi resmi dari interpretasi. Cantumkan judul, tautan, serta halaman/slide jika tersedia. Jika diminta, susun langkah dan draf; nyatakan bagian yang tidak terbaca atau masih perlu ditinjau. Kalau ada saran tambahan yang relevan, beri label Saran dan jangan menyebutnya sebagai syarat dosen. Jangan mengumpulkan atau mengubah data Moodle.` } }] }));
 
   const id = { assignment_id: z.string().describe('id tugas dari list_agenda') };
 
