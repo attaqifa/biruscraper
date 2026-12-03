@@ -2,6 +2,7 @@
 
 import { Check, Copy } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { ConfirmAction } from './confirm-action';
 import { stamp } from './model';
 
 type Request = (path: string, input?: object) => Promise<any>;
@@ -84,7 +85,8 @@ export function AgentAccess({ request, message }: { request: Request; message: (
     {error && <div role="alert" className="warning">{error}</div>}
     {!status ? <p role="status">Memeriksa kunci akses…</p> : status.token ? <>
       <p>Kunci akses aktif sejak {stamp(status.token.createdAt)}, berlaku sampai {stamp(status.token.expiresAt)}. Membuat kunci baru langsung menonaktifkan kunci lama.</p>
-      <button disabled={busy} onClick={() => run('issue')}>Ganti kunci akses</button> <button className="danger" disabled={busy} onClick={() => run('revoke')}>Cabut kunci akses</button></> :
+      <button disabled={busy} onClick={() => run('issue')}>Ganti kunci akses</button> <ConfirmAction className="danger" label="Cabut kunci akses" question="Cabut kunci akses?" confirm="Ya, cabut kunci" busy={busy}
+        detail="Asisten AI yang memakai kunci ini langsung kehilangan akses. Buat kunci baru untuk menghubungkannya lagi." run={() => run('revoke')}/></> :
       <button disabled={busy} onClick={() => run('issue')}>Buat kunci akses</button>}
 
     {/* The setup appears only right after a key is made: the one time the key itself can be shown. */}

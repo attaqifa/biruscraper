@@ -57,8 +57,8 @@ test('Akademik menampilkan durasi presensi, periode cetak, dan data terakhir', a
   await page.route('**/api/member', route => route.fulfill({ json: data }));
   await page.goto('/');
   const menu = page.getByRole('navigation', { name: 'Menu utama' });
-  await menu.getByRole('button', { name: 'Akademik' }).click();
-  await expect(menu.getByRole('button', { name: 'Akademik' })).toHaveAttribute('aria-current', 'page');
+  await menu.getByRole('link', { name: 'Akademik' }).click();
+  await expect(menu.getByRole('link', { name: 'Akademik' })).toHaveAttribute('aria-current', 'page');
   const attendance = page.getByRole('region', { name: 'Presensi' });
   const krs = page.getByRole('region', { name: 'Kartu Rencana Studi' });
   await expect(attendance.getByRole('row', { name: /Basis Data/ })).toContainText('50 mnt');
@@ -294,10 +294,33 @@ test('masuk, periksa tugas, perbarui, putuskan koneksi dan keluar', async ({ pag
   }
   await expect(page.getByRole('status')).toContainText('Sebagian data tertunda');
   expect(refreshes).toBe(1);
-  await page.getByRole('button', { name: 'Akun', exact: true }).click();
+  await page.getByRole('link', { name: 'Akun', exact: true }).click();
   await page.getByRole('button', { name: 'Putuskan koneksi', exact: true }).click();
   await page.getByRole('button', { name: 'Ya, putuskan koneksi' }).click();
   await expect(page.getByRole('button', { name: 'Hubungkan akun' })).toBeVisible();
   await page.getByRole('button', { name: 'Keluar' }).click();
+  await page.getByRole('button', { name: 'Ya, keluar' }).click();
   await expect(page.getByRole('heading', { name: 'Masuk ke agenda' })).toBeVisible();
+});
+
+test('formulir masuk menandai kolom yang salah tanpa menghapus isinya', async ({ page }) => {
+  await page.route('**/api/member', route => route.request().method() === 'GET'
+    ? route.fulfill({ status: 401, json: {} }) : route.abort());
+  await page.goto('/');
+  const nim = page.getByRole('textbox', { name: 'NIM' });
+  const password = page.locator('input[name=password]');
+  const submit = page.getByRole('button', { name: 'Masuk dengan SIAKAD' });
+  await expect(page).toHaveTitle('Masuk · Biruscraper');
+  await submit.click();
+  await expect(nim).toBeFocused();
+  await expect(nim).toHaveAccessibleDescription('Masukkan NIM.');
+  await expect(password).toHaveAccessibleDescription('Masukkan kata sandi SIAKAD.');
+  await nim.fill('2341 abc');
+  await expect(nim).not.toHaveAttribute('aria-invalid');
+  await password.fill('contoh');
+  await submit.click();
+  await expect(nim).toHaveAccessibleDescription('NIM hanya berisi angka, tanpa spasi atau huruf.');
+  await expect(nim).toHaveValue('2341 abc');
+  await expect(password).toHaveValue('contoh');
+  await expect(password).not.toHaveAttribute('aria-invalid');
 });

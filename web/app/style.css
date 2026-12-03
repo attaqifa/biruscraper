@@ -19,12 +19,12 @@ input::placeholder{color:var(--placeholder)}
 a{color:var(--blue);text-underline-offset:3px}
 .wrap{width:min(1280px,calc(100% - 96px));margin:auto}
 .top{background:var(--surface);border-bottom:1px solid var(--line)}
-.top-inner,.brand,.top nav,.header-note,.top nav button,.primary,.date,.aside-heading,.course-filter,.tabs,.filters,.search,.status,.overdue summary{display:flex;align-items:center}
+.top-inner,.brand,.top nav,.header-note,.top nav a,.primary,.date,.aside-heading,.course-filter,.tabs,.filters,.search,.status,.overdue summary{display:flex;align-items:center}
 .top-inner{min-height:70px;justify-content:space-between;gap:12px}
 .brand{gap:10px;font-size:1.26rem;font-weight:740;letter-spacing:-.04em}
 .mark{flex:none;width:31px;height:31px;border-radius:8px;background:var(--fill);color:var(--on-fill)}
-.top nav{gap:4px}.top nav button{border:0;background:transparent;gap:7px;color:var(--muted)}.top nav svg{width:17px}
-.top nav button[aria-current=page]{background:var(--soft);color:var(--blue-dark)}
+.top nav{gap:4px}.top nav a{gap:7px;min-height:43px;padding:.65rem 1rem;border-radius:var(--radius);color:var(--muted);font-weight:620;text-decoration:none}.top nav a:hover{background:var(--hover-bg)}.top nav svg{width:17px}
+.top nav a[aria-current=page]{background:var(--soft);color:var(--blue-dark)}
 .header-note,.date{gap:8px;font-size:.88rem;font-weight:560;color:var(--muted)}
 .skip{position:absolute;left:-100vw}.skip:focus{left:8px;top:8px;background:var(--surface);padding:10px;z-index:5}
 .primary{justify-content:center;gap:9px;background:var(--fill);color:var(--on-fill);border-color:var(--fill);min-height:46px}.primary:hover{background:var(--fill-hover);border-color:var(--fill-hover)}
@@ -45,9 +45,10 @@ a.primary{display:inline-flex;vertical-align:middle;border:1px solid var(--fill)
 .data-note summary::-webkit-details-marker{display:none}.data-note[open] summary svg{transform:rotate(180deg)}
 .data-note ul{display:grid;gap:8px;margin:2px 0 0;padding-left:18px;color:var(--muted);font-size:.86rem;line-height:1.55;max-width:65ch}.login-form>p,.settings section>p{margin:10px 0 22px}
 .credentials{display:grid;gap:18px}.credentials>label:not(.choice),.mobile-course{display:grid;gap:7px;font-weight:650;font-size:.93rem}
+.field-error{margin-top:-12px;color:var(--danger);font-size:.84rem;font-weight:600}.credentials input[aria-invalid=true]{border-color:var(--danger)}
 .password{position:relative;display:block}.password input{width:100%;padding-right:48px}.eye{position:absolute;right:2px;top:2px;bottom:2px;min-height:0;display:grid;place-items:center;width:42px;border:0;padding:0;background:none;color:var(--muted)}.eye svg{width:18px}
 .choice{display:flex;gap:10px;align-items:flex-start;font-size:.92rem}.choice input{width:18px;height:18px;margin:1px 0;accent-color:var(--blue);flex:none}.choice small,.task small,.courses small{display:block;margin-top:3px}
-.loading{margin:52px auto}.settings{max-width:680px;padding:40px 0 64px}.settings section{border-top:1px solid var(--line);padding:26px 0}.settings h1{margin:0 0 26px}.settings .credentials{max-width:420px}.danger{color:var(--danger)}.confirm p{margin:8px 0 15px}
+.loading{margin:52px auto;animation:reveal .2s .4s both}.settings{max-width:680px;padding:40px 0 64px}.settings section{border-top:1px solid var(--line);padding:26px 0}.settings h1{margin:0 0 26px}.settings .credentials{max-width:420px}.danger{color:var(--danger)}.confirm p{margin:8px 0 15px}.confirm:focus{outline:none}
 .agenda{padding:40px 0 64px}.date svg{color:var(--blue)}
 .page-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:0 0 26px}.page-heading p{margin-top:9px;font-size:.93rem}
 .academics-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,31%);align-items:start;gap:clamp(22px,4vw,58px)}
@@ -69,7 +70,7 @@ a.primary{display:inline-flex;vertical-align:middle;border:1px solid var(--fill)
 .academic-checked{margin-top:10px}
 .academic-source{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:.88rem;font-weight:650}
 @media(max-width:740px){.academics-grid{grid-template-columns:minmax(0,1fr);gap:24px}.academic-krs{border-top:1px solid var(--line);padding-top:22px}.attendance-table{font-size:.85rem}.attendance-table th,.attendance-table td{padding-inline:5px}}
-@media(max-width:460px){.top-inner:has(nav){flex-wrap:wrap;gap:4px;padding-block:8px}.top nav{width:100%}.top nav button{flex:1;justify-content:center}}
+@media(max-width:460px){.top-inner:has(nav){flex-wrap:wrap;gap:4px;padding-block:8px}.top nav{width:100%}.top nav a{flex:1;justify-content:center}}
 .warning{padding:14px 16px;border-radius:var(--radius);margin-bottom:18px;font-size:.92rem;background:var(--warn-bg);color:var(--warn-ink)}.wrap>.warning{margin-top:16px}
 .schedule{margin-bottom:28px;border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow-wrap:anywhere}
 .schedule-overview{display:flex;justify-content:space-between;align-items:start;gap:8px 24px;padding:18px 20px;flex-wrap:wrap}
@@ -175,10 +176,10 @@ aside{background:var(--sunk);border-radius:12px;padding:20px}.aside-heading{gap:
 .course-filter,.courses button{width:100%;text-align:left;border:none;background:none;padding:10px;border-radius:6px;overflow-wrap:anywhere}.course-filter{gap:7px;font-size:.85rem}.courses button{font-size:.88rem;line-height:1.4}.courses small{font-size:.77rem}.courses li{border-top:1px solid var(--line)}
 aside button[aria-pressed=true]{background:var(--soft);color:var(--blue-dark)}aside button:hover{background:var(--hover-bg)}.empty{padding:46px 16px;text-align:center}.empty svg{color:var(--blue);margin-bottom:12px}.empty p{margin:9px auto 16px;max-width:46ch}.clear-filter{font-size:.85rem;margin:8px 0;color:var(--blue)}.mobile-course{display:none}
 @media(max-width:960px){.wrap{width:calc(100% - 48px)}.workspace{grid-template-columns:minmax(0,1fr) 200px;gap:20px}.task{gap:10px;grid-template-columns:minmax(0,1.3fr) minmax(110px,.8fr) minmax(105px,.8fr)}}
-@media(max-width:740px){.wrap{width:calc(100% - 36px)}.top-inner{min-height:58px}.top nav button{padding:7px 9px}.workspace{grid-template-columns:minmax(0,1fr)}.mobile-course{display:grid;margin-top:16px}.agenda{padding-top:24px}.page-heading{flex-wrap:wrap;margin-bottom:20px}.page-heading h1,.settings h1{font-size:1.8rem}.page-heading p{font-size:.86rem}.task{grid-template-columns:minmax(0,1fr) auto;gap:7px 10px}.task>div:first-child{grid-column:1/-1}.deadline{font-size:.85rem}.task>div:nth-child(3){max-width:165px}.login{grid-template-columns:1fr;margin:20px auto 32px;max-width:540px;min-height:0}.cover{flex-direction:row-reverse;align-items:center;gap:8px;padding:22px}.cover .cover-title{font-size:1.8rem}.cover p{font-size:.84rem;line-height:1.4;margin-top:5px}.folio{width:80px;min-width:64px;flex:none;margin:6px 12px}.folio-lines{border-width:1.5px}.login-form{padding:24px}.login-form .title-icon{display:none}.settings{padding-top:24px}.empty{padding:30px 8px}.courses{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:4px 12px}}
+@media(max-width:740px){.wrap{width:calc(100% - 36px)}.top-inner{min-height:58px}.top nav a{padding:7px 9px}.workspace{grid-template-columns:minmax(0,1fr)}.mobile-course{display:grid;margin-top:16px}.agenda{padding-top:24px}.page-heading{flex-wrap:wrap;margin-bottom:20px}.page-heading h1,.settings h1{font-size:1.8rem}.page-heading p{font-size:.86rem}.task{grid-template-columns:minmax(0,1fr) auto;gap:7px 10px}.task>div:first-child{grid-column:1/-1}.deadline{font-size:.85rem}.task>div:nth-child(3){max-width:165px}.login{grid-template-columns:1fr;margin:20px auto 32px;max-width:540px;min-height:0}.cover{flex-direction:row-reverse;align-items:center;gap:8px;padding:22px}.cover .cover-title{font-size:1.8rem}.cover p{font-size:.84rem;line-height:1.4;margin-top:5px}.folio{width:80px;min-width:64px;flex:none;margin:6px 12px}.folio-lines{border-width:1.5px}.login-form{padding:24px}.login-form .title-icon{display:none}.settings{padding-top:24px}.empty{padding:30px 8px}.courses{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:4px 12px}}
 @media(max-width:380px){.wrap{width:calc(100% - 24px)}.brand{font-size:1.1rem}.task{grid-template-columns:1fr}.top nav{gap:0}.cover{padding:16px}.folio{width:60px}}
 @media(max-width:480px){.schedule-overview{padding:15px 14px 6px;column-gap:16px}.schedule-week{padding:0 14px}.schedule-day li{grid-template-columns:1fr}.schedule-day li+li{margin-top:6px}}
-@media(max-width:520px){.top nav{gap:2px}.top nav svg{display:none}.top nav button{padding-inline:6px;font-size:.88rem}}
+@media(max-width:520px){.top nav{gap:2px}.top nav svg{display:none}.top nav a{padding-inline:6px;font-size:.88rem}}
 /* Akun → Akses asisten AI: token controls, app picker, then one labelled snippet per place to paste it. */
 .agent-access h2{display:flex;align-items:center;gap:12px}.agent-logos{display:inline-flex}
 .agent-logos span{display:grid;place-items:center;width:30px;height:30px;border:1px solid var(--line);border-radius:50%;background:var(--surface);box-shadow:0 0 0 2px var(--paper),0 2px 5px -1px var(--shadow)}
@@ -290,7 +291,7 @@ p { text-wrap:pretty }
 @media (max-width:600px) {
   .top-inner:has(nav) { flex-wrap:nowrap; padding-block:0 }
   .top nav { position:fixed; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); z-index:10; width:auto; gap:2px; padding:5px; background:var(--surface); border:1px solid var(--line); border-radius:14px; box-shadow:0 6px 24px var(--shadow) }
-  .top nav button { flex:1; flex-direction:column; justify-content:center; gap:2px; min-height:52px; padding:4px 2px; font-size:.74rem; border-radius:10px }
+  .top nav a { flex:1; flex-direction:column; justify-content:center; gap:2px; min-height:52px; padding:4px 2px; font-size:.74rem; border-radius:10px }
   .top nav svg { display:block; width:19px }
   body:has(.top nav) { padding-bottom:calc(84px + env(safe-area-inset-bottom)) }
   .page-heading h1, .settings h1 { font-size:1.6rem }
@@ -331,6 +332,8 @@ p { text-wrap:pretty }
 .topic-skeleton i { display:block; height:44px; border-radius:var(--radius); background:var(--sunk); animation:skeleton-pulse 1.2s ease-in-out infinite alternate }
 .topic-skeleton i:not(:first-child) { height:38px; margin-left:42px; width:min(520px, calc(100% - 42px)); background:color-mix(in srgb, var(--sunk) 55%, var(--paper)) }
 @keyframes skeleton-pulse { to { opacity:.5 } }
+/* A quick session check shows nothing; a slow one says what it is waiting for. */
+@keyframes reveal { from { opacity:0 } }
 @media (prefers-reduced-motion:reduce) { .topic-skeleton i { animation:none } }
 
 /* Dark theme: same roles, values tuned for reading at night. layout.tsx sets data-theme before first paint. */

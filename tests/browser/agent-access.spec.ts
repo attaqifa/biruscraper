@@ -42,7 +42,13 @@ test('cara pasang asisten AI baru tampil setelah kunci akses dibuat, lalu alamat
   await section.screenshot({ path: info.outputPath('agent-codex.png') });
 
   // Revoking the key takes the setup away again, since it no longer has a key to show.
+  // It asks first; Escape backs out and puts focus back on the button.
   await section.getByRole('button', { name: 'Cabut kunci akses' }).click();
+  await expect(section.getByRole('group', { name: 'Cabut kunci akses?' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(section.getByRole('button', { name: 'Cabut kunci akses' })).toBeFocused();
+  await section.getByRole('button', { name: 'Cabut kunci akses' }).click();
+  await section.getByRole('button', { name: 'Ya, cabut kunci' }).click();
   await expect(section.getByRole('button', { name: 'Buat kunci akses' })).toBeVisible();
   await expect(section.locator('pre')).toHaveCount(0);
 });

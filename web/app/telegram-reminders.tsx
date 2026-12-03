@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
+import { ConfirmAction } from './confirm-action';
 import { stamp } from './model';
 
 type Request = (path: string, input?: object) => Promise<any>;
@@ -55,7 +56,8 @@ export function TelegramReminders({ request, message }: { request: Request; mess
     {error && <div role="alert" className="warning">{error}</div>}
     {!status ? <p role="status">Memeriksa status…</p> : status.linkedAt ? <>
       <p>Terhubung ke {bot} sejak {stamp(status.linkedAt)}. Ketik /stop di chat bot untuk berhenti dari Telegram.</p>
-      <button className="danger" disabled={busy} onClick={() => run('unlink')}>Putuskan Telegram</button></> :
+      <ConfirmAction className="danger" label="Putuskan Telegram" question="Putuskan Telegram?" confirm="Ya, putuskan Telegram" busy={busy}
+        detail="Pengingat tenggat tidak lagi dikirim ke Telegram. Kamu bisa menghubungkannya lagi kapan saja." run={() => run('unlink')}/></> :
       link ? <div className="confirm"><strong>Buka {bot}, lalu tekan Start.</strong>
         <p>Tautan berlaku sampai {stamp(link.expiresAt)} dan hanya bisa dipakai sekali. Jangan bagikan tautan ini.</p>
         <a className="primary" href={link.url} target="_blank" rel="noopener noreferrer">Buka Telegram<ExternalLink size={17} aria-hidden="true"/></a>{' '}
