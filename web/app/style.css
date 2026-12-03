@@ -176,7 +176,18 @@ aside button[aria-pressed=true]{background:var(--soft);color:var(--blue-dark)}as
 @media(max-width:380px){.wrap{width:calc(100% - 24px)}.brand{font-size:1.1rem}.task{grid-template-columns:1fr}.top nav{gap:0}.cover{padding:16px}.folio{width:60px}}
 @media(max-width:480px){.schedule-overview{padding:15px 14px 6px;column-gap:16px}.schedule-week{padding:0 14px}.schedule-day li{grid-template-columns:1fr}.schedule-day li+li{margin-top:6px}}
 @media(max-width:520px){.top nav{gap:2px}.top nav svg{display:none}.top nav button{padding-inline:6px;font-size:.88rem}}
-.agent-clients{margin-top:14px;flex-wrap:wrap;column-gap:clamp(14px,4vw,22px)}.agent-clients button{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}.agent-clients img{flex:none}.agent-token{white-space:pre-wrap;word-break:break-all;font-size:.8rem;background:var(--sunk);border-radius:6px;padding:12px;margin:10px 0 0;user-select:all}
+/* Akun → Akses asisten AI: token controls, app picker, then one labelled snippet per place to paste it. */
+.agent-access h3{margin:30px 0 4px;font-size:.98rem;letter-spacing:-.01em}
+.agent-clients{flex-wrap:wrap;column-gap:clamp(14px,4vw,22px)}.agent-clients button{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}.agent-clients img{flex:none}
+.agent-fresh{margin:16px 0 0;padding:11px 14px;border-radius:var(--radius);background:var(--note-bg);color:var(--note-ink);font-size:.9rem}.agent-fresh strong{color:inherit}
+.agent-note{margin:14px 0 0;font-size:.88rem}
+.agent-step{margin-top:22px}.agent-step>strong{display:block;font-size:.95rem}.agent-step>p{margin:3px 0 0;font-size:.92rem}
+.snippet{margin-top:10px;border-radius:var(--radius);background:var(--sunk)}
+.snippet-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 4px 0 12px;color:var(--muted);font-size:.8rem;font-weight:620}
+.snippet-head button{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 10px;border:0;background:transparent;color:var(--blue);font-size:.84rem}
+.snippet-head button:hover{background:var(--surface)}.snippet-head svg{width:15px;height:15px}
+.agent-token{white-space:pre-wrap;word-break:break-all;font-size:.8rem;line-height:1.55;padding:4px 12px 12px;margin:0;user-select:all}
+.slot{white-space:nowrap;border-radius:3px;padding:0 1px;background:var(--soft);color:var(--blue-dark);font-weight:620}
 
 .agenda-refresh { display:inline-flex; align-items:center; gap:8px; color:var(--blue-dark); min-height:44px }
 .agenda-filters { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:12px 0 }
