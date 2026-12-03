@@ -114,11 +114,12 @@ function OpenMaterial({ course, entry }: { course: string; entry: Material }) {
 function TaskState({ task }: { task: Task }) {
   const left = task.due_at ? Date.parse(task.due_at) - Date.now() : NaN;
   const soon = task.submission !== 'submitted' && left > 0 && left < 86_400_000;
-  const urgent = soon && task.submission === 'not_submitted';
+  const open = task.submission === 'not_submitted' || task.submission === 'draft';
+  const urgent = soon && open;
   return <div className="material-task">
     {(task.due_at || task.due_text) && <small className={urgent ? 'urgent' : undefined}>
       Tenggat {task.due_at ? stamp(task.due_at) : task.due_text}{soon && ' · ' + countdown(left)}</small>}
-    <span className={'status ' + task.submission + (urgent ? ' soon' : '')}>{submissionLabels[task.submission]}</span>
+    <span className={'status ' + task.submission + (open && left <= 0 ? ' late' : urgent ? ' soon' : '')}>{submissionLabels[task.submission]}</span>
   </div>;
 }
 

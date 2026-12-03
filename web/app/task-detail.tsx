@@ -49,6 +49,8 @@ export function TaskDetail({ task, href, openSettings }: { task: Task; href: str
   }
 
   return <div className="task-detail">
+    <div className="task-detail-source"><a href={href} target="_blank" rel="noreferrer">Buka di Moodle <ArrowUpRight aria-hidden="true" size={14}/></a>
+      <small>Diperiksa {stamp(task.checked_at)}</small></div>
     {openSettings ? <><p>Hubungkan akun SIAKAD untuk membaca instruksi dan mengunduh lampiran.</p>
       <button type="button" onClick={openSettings}>Buka pengaturan akun</button></> :
       error ? <><p role="alert">{error}</p><button type="button" onClick={() => { setError(''); setRetry(retry + 1); }}>Coba lagi</button></> :
@@ -63,7 +65,5 @@ export function TaskDetail({ task, href, openSettings }: { task: Task; href: str
         </ul> : <p>Tidak ada lampiran pada tugas ini.</p>}
         {downloadError && <p role="alert">{downloadError}</p>}
       </> : <p role="status">Memuat instruksi dan lampiran dari Moodle…</p>}
-    <div className="task-detail-footer"><small>Diperiksa {stamp(task.checked_at)}</small>
-      <a href={href} target="_blank" rel="noreferrer">Buka di Moodle <ArrowUpRight aria-hidden="true" size={14}/></a></div>
   </div>;
 }

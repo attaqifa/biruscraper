@@ -34,6 +34,8 @@ test('pengingat Telegram ditautkan lewat tautan bot sekali pakai dan bisa diputu
   await section.screenshot({ path: info.outputPath('telegram-linked.png') });
 
   await section.getByRole('button', { name: 'Putuskan Telegram' }).click();
+  expect(posts).toEqual([{ action: 'start' }]);
+  await section.getByRole('button', { name: 'Ya, putuskan Telegram' }).click();
   await expect(section.getByRole('button', { name: 'Hubungkan Telegram' })).toBeVisible();
   expect(posts).toEqual([{ action: 'start' }, { action: 'unlink' }]);
 });

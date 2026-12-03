@@ -28,7 +28,7 @@ test('materi kelas mengikuti urutan topik dan menemukan instruksi di halaman ter
 
   await page.goto('/');
   const menu = page.getByRole('navigation', { name: 'Menu utama' });
-  await menu.getByRole('button', { name: 'Materi' }).click();
+  await menu.getByRole('link', { name: 'Materi' }).click();
   await expect(page.getByRole('heading', { name: 'Materi & tugas' })).toBeVisible();
   const course = page.getByRole('region', { name: 'Basis Data' });
   await expect(course.getByRole('heading', { level: 4 })).toHaveText(['Modul Praktikum Normalisasi', 'Bahan Praktikum', 'Kirim laporan praktikum']);
@@ -41,7 +41,7 @@ test('materi kelas mengikuti urutan topik dan menemukan instruksi di halaman ter
   await course.getByRole('button', { name: 'Lihat file folder' }).click();
   await expect(course.getByText('Data praktikum.csv')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
-  const account = await menu.getByRole('button', { name: 'Akun' }).boundingBox();
+  const account = await menu.getByRole('link', { name: 'Akun' }).boundingBox();
   expect(account!.x + account!.width).toBeLessThanOrEqual(page.viewportSize()!.width - 10);
   await page.screenshot({ path: info.outputPath('course-library.png'), fullPage: true });
   await page.getByLabel('Mata kuliah').selectOption('moodle:12');
@@ -65,13 +65,15 @@ test('setiap halaman punya URL sendiri sehingga tautan dan tombol kembali bekerj
   await page.getByLabel('Mata kuliah').selectOption('moodle:10');
   await expect(page).toHaveURL(/view=materi&course=10$/);
   const menu = page.getByRole('navigation', { name: 'Menu utama' });
-  await menu.getByRole('button', { name: 'Akademik' }).click();
+  await menu.getByRole('link', { name: 'Akademik' }).click();
   await expect(page).toHaveURL(/\?view=akademik$/);
+  await expect(page).toHaveTitle('Akademik · Biruscraper');
+  await expect(menu.getByRole('link', { name: 'Materi' })).toHaveAttribute('href', '?view=materi');
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Materi & tugas' })).toBeVisible();
   await expect(page.getByLabel('Mata kuliah')).toHaveValue('moodle:10');
   await page.goForward();
   await expect(page.getByRole('heading', { name: 'Akademik', level: 1 })).toBeVisible();
-  await menu.getByRole('button', { name: 'Agenda' }).click();
+  await menu.getByRole('link', { name: 'Agenda' }).click();
   await expect(page).toHaveURL(/:3104\/$/);
 });

@@ -5,12 +5,17 @@ import { CourseDot } from './course-dot';
 
 const columns = [['unexcused', 'Alpa'], ['excused', 'Izin'], ['sick', 'Sakit']] as const;
 const date = new Intl.DateTimeFormat('id-ID', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
-const duration = (minutes: number) => Math.floor(minutes / 60) + ':' + String(minutes % 60).padStart(2, '0');
+// Plain words instead of HH:MM, which read like clock times: 50 mnt, 2 jam, 1 jam 20 mnt.
+const duration = (minutes: number) => {
+  const hours = Math.floor(minutes / 60), rest = minutes % 60;
+  // A no-break space keeps each number with its unit when a narrow column wraps.
+  return !minutes ? '0' : [hours && hours + '\u00a0jam', rest && rest + '\u00a0mnt'].filter(Boolean).join(' ');
+};
 const campus = 'https://siakad.polinema.ac.id/mahasiswa/';
 
 function AttendanceTable({ courses, tones }: { courses: CourseAttendance[]; tones: CourseTones }) {
   return <table className="attendance-table">
-    <caption>Durasi alpa, izin, dan sakit dalam format jam dan menit (HH:MM).</caption>
+    <caption>Total waktu alpa, izin, dan sakit per mata kuliah menurut catatan presensi SIAKAD.</caption>
     <thead><tr><th scope="col">Mata kuliah</th>{columns.map(([key, label]) => <th key={key} scope="col">{label}</th>)}</tr></thead>
     <tbody>{courses.map(course => <tr key={course.title}>
       <th scope="row"><CourseDot tone={tones.title(course.title)}/>{course.title}</th>
@@ -77,7 +82,6 @@ export function Academics({ snapshot, disabled, retry, openSettings, refresh }: 
         <h2 id="krs-heading">Kartu Rencana Studi</h2>
         {krs?.data?.term && krs.data.term !== term && <p>{krs.data.term}</p>}
         {krs?.data && <dl>
-          <div><dt>Status validasi</dt><dd>Belum dapat dikonfirmasi</dd></div>
           <div><dt>Periode cetak</dt><dd>{date.formatRange(new Date(krs.data.print_starts_on), new Date(krs.data.print_ends_on))}
             <small>{printStatus}</small></dd></div>
         </dl>}

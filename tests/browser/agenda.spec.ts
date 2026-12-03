@@ -57,15 +57,15 @@ test('Akademik menampilkan durasi presensi, periode cetak, dan data terakhir', a
   await page.route('**/api/member', route => route.fulfill({ json: data }));
   await page.goto('/');
   const menu = page.getByRole('navigation', { name: 'Menu utama' });
-  await menu.getByRole('button', { name: 'Akademik' }).click();
-  await expect(menu.getByRole('button', { name: 'Akademik' })).toHaveAttribute('aria-current', 'page');
+  await menu.getByRole('link', { name: 'Akademik' }).click();
+  await expect(menu.getByRole('link', { name: 'Akademik' })).toHaveAttribute('aria-current', 'page');
   const attendance = page.getByRole('region', { name: 'Presensi' });
   const krs = page.getByRole('region', { name: 'Kartu Rencana Studi' });
-  await expect(attendance.getByRole('row', { name: /Basis Data/ })).toContainText('0:50');
-  await expect(attendance.getByRole('row', { name: /Total/ })).toContainText('1:20');
+  await expect(attendance.getByRole('row', { name: /Basis Data/ })).toContainText('50 mnt');
+  await expect(attendance.getByRole('row', { name: /Total/ })).toContainText('1 jam 20 mnt');
   await expect(attendance.getByRole('link', { name: 'Buka presensi di SIAKAD' })).toHaveAttribute('href',
     'https://siakad.polinema.ac.id/mahasiswa/presensi/index/gm/akademik');
-  await expect(krs.getByText('Belum dapat dikonfirmasi')).toBeVisible();
+  await expect(krs.getByText('Periode cetak')).toBeVisible();
   await expect(krs.getByText('Sudah berakhir')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   expect(await menu.evaluate(nav => nav.getBoundingClientRect().right <= document.documentElement.clientWidth - 10)).toBeTruthy();
@@ -138,8 +138,8 @@ test('agenda kuis menampilkan WIB, tautan Moodle, dan riwayat yang bisa dibuka',
   await expect(panel.getByText('Sedang dibuka')).toBeVisible();
   await expect(panel.getByText('Sedang dikerjakan')).toBeVisible();
   await expect(panel.getByText('Belum dibuka')).toBeVisible();
-  await expect(panel.getByText('Status belum diketahui')).toBeVisible();
-  await expect(panel.locator('.activity-title')).toHaveText(['Kuis indeks dan kueri', 'Tugas normalisasi', 'Kuis transaksi basis data']);
+  await expect(panel.getByText('Status belum diketahui')).toHaveCount(0);
+  await expect(panel.locator('.activity-title')).toHaveText(['Kuis indeks dan kueri', 'Tugas normalisasi', 'Kuis transaksi basis data', 'Kuis normalisasi']);
   await panel.getByRole('button', { name: 'Kuis transaksi basis data' }).click();
   await expect(panel.getByText(/Tuesday, 1 December/)).toBeVisible();
   await panel.getByRole('button', { name: 'Kuis transaksi basis data' }).click();
@@ -147,11 +147,16 @@ test('agenda kuis menampilkan WIB, tautan Moodle, dan riwayat yang bisa dibuka',
   await expect(panel.getByText('45 menit lagi')).toBeVisible();
   await panel.getByRole('button', { name: 'Kuis indeks dan kueri' }).click();
   await expect(panel.getByRole('link', { name: 'Buka di Moodle' })).toHaveAttribute('href', 'https://lmsslc.polinema.ac.id/mod/quiz/view.php?id=1');
+  await expect(panel.getByRole('link', { name: 'Buka Kuis indeks dan kueri di Moodle' })).toHaveAttribute('href', 'https://lmsslc.polinema.ac.id/mod/quiz/view.php?id=1');
   await panel.getByRole('button', { name: 'Kuis indeks dan kueri' }).click();
   await expect(page.getByRole('button', { name: 'Tugas normalisasi' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: info.outputPath('quizzes.png'), fullPage: true });
-  await expect(panel.getByRole('button', { name: 'Kuis normalisasi' })).toBeHidden();
+  // A submission whose deadline just passed stays visible as a confirmation, apart from the to-do groups.
+  const sent = panel.locator('.sent-group');
+  await expect(sent.getByRole('heading', { name: /Sudah dikirim/ })).toBeVisible();
+  await expect(sent.getByRole('button', { name: 'Kuis normalisasi' })).toBeVisible();
+  await expect(sent.getByText('Diperiksa 08.00 WIB')).toBeVisible();
   await panel.getByRole('button', { name: 'Semua aktivitas' }).click();
   await expect(panel.locator('.rows').getByText('Sudah dikirim')).toBeVisible();
 
@@ -161,10 +166,11 @@ test('agenda kuis menampilkan WIB, tautan Moodle, dan riwayat yang bisa dibuka',
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await panel.getByRole('button', { name: 'Perlu dicek' }).click();
   await expect(page.getByRole('status')).toContainText('Data belum lengkap untuk Basis Data');
-  await expect(panel.getByRole('button', { name: 'Kuis indeks dan kueri' })).toHaveCount(0);
-  await panel.getByRole('button', { name: 'Lihat 1 tugas yang statusnya belum diketahui' }).click();
+  await expect(panel.locator('.day-group:not(.sent-group), .overdue').getByRole('button', { name: 'Kuis indeks dan kueri' })).toHaveCount(0);
+  await expect(sent.getByRole('button', { name: 'Kuis indeks dan kueri' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Status 1 tugas belum diketahui' }).click();
   await expect(panel.locator('.activity-title')).toHaveText(['Tugas normalisasi']);
-  await expect(panel.getByRole('link', { name: 'Cek di Moodle' })).toHaveAttribute('href', /assign\/view\.php\?id=21$/);
+  await expect(panel.getByRole('link', { name: 'Cek Tugas normalisasi di Moodle' })).toHaveAttribute('href', /assign\/view\.php\?id=21$/);
 });
 
 test('riwayat kosong dan koneksi kedaluwarsa memberi tindakan yang sesuai', async ({ page }) => {
@@ -172,7 +178,7 @@ test('riwayat kosong dan koneksi kedaluwarsa memberi tindakan yang sesuai', asyn
   let signedIn = true;
   await page.route('**/api/member', route => route.fulfill({ status: signedIn ? 200 : 401, json: signedIn ? data : {} }));
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Menunggu data tugas' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Agenda masih kosong' })).toBeVisible();
   await page.getByRole('button', { name: 'Aktifkan sinkronisasi' }).click();
   await expect(page.getByRole('checkbox')).not.toBeChecked();
   data.account.connection = 'reconnect';
@@ -288,10 +294,33 @@ test('masuk, periksa tugas, perbarui, putuskan koneksi dan keluar', async ({ pag
   }
   await expect(page.getByRole('status')).toContainText('Sebagian data tertunda');
   expect(refreshes).toBe(1);
-  await page.getByRole('button', { name: 'Akun', exact: true }).click();
+  await page.getByRole('link', { name: 'Akun', exact: true }).click();
   await page.getByRole('button', { name: 'Putuskan koneksi', exact: true }).click();
   await page.getByRole('button', { name: 'Ya, putuskan koneksi' }).click();
   await expect(page.getByRole('button', { name: 'Hubungkan akun' })).toBeVisible();
   await page.getByRole('button', { name: 'Keluar' }).click();
+  await page.getByRole('button', { name: 'Ya, keluar' }).click();
   await expect(page.getByRole('heading', { name: 'Masuk ke agenda' })).toBeVisible();
+});
+
+test('formulir masuk menandai kolom yang salah tanpa menghapus isinya', async ({ page }) => {
+  await page.route('**/api/member', route => route.request().method() === 'GET'
+    ? route.fulfill({ status: 401, json: {} }) : route.abort());
+  await page.goto('/');
+  const nim = page.getByRole('textbox', { name: 'NIM' });
+  const password = page.locator('input[name=password]');
+  const submit = page.getByRole('button', { name: 'Masuk dengan SIAKAD' });
+  await expect(page).toHaveTitle('Masuk · Biruscraper');
+  await submit.click();
+  await expect(nim).toBeFocused();
+  await expect(nim).toHaveAccessibleDescription('Masukkan NIM.');
+  await expect(password).toHaveAccessibleDescription('Masukkan kata sandi SIAKAD.');
+  await nim.fill('2341 abc');
+  await expect(nim).not.toHaveAttribute('aria-invalid');
+  await password.fill('contoh');
+  await submit.click();
+  await expect(nim).toHaveAccessibleDescription('NIM hanya berisi angka, tanpa spasi atau huruf.');
+  await expect(nim).toHaveValue('2341 abc');
+  await expect(password).toHaveValue('contoh');
+  await expect(password).not.toHaveAttribute('aria-invalid');
 });
