@@ -2,6 +2,7 @@
 // Both reach the same /api/agent handler, so campus passwords and cookies never leave the deployment.
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import calendar from './academic-calendar.json' with { type: 'json' };
 
 /** Calls /api/agent with the member's token; resolves with the JSON body or throws with a readable message. */
 export type AgentCall = (params: Record<string, string>) => Promise<Record<string, unknown>>;
@@ -11,6 +12,7 @@ const untrusted = (label: string, body: string) =>
 const text = (value: string) => ({ content: [{ type: 'text' as const, text: value }] });
 const failure = (error: unknown) => ({ ...text(error instanceof Error ? error.message : String(error)), isError: true });
 const moodleId = z.string().regex(/^[1-9]\d{0,19}$/);
+const wibToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' });
 
 /** `local` adds the prompts that read or write files on the user's computer. */
 export function agentServer(call: AgentCall, { local }: { local: boolean }) {
@@ -67,6 +69,22 @@ export function agentServer(call: AgentCall, { local }: { local: boolean }) {
       const note = `${data.name}: ${data.coverage}${data.truncated ? ' Teks dipotong.' : ''}`;
       return text(`${note}\n\n` + untrusted(data.name, data.text || '(tidak ada teks yang bisa dibaca)'));
     } catch (error) { return failure(error); }
+  });
+
+  server.registerTool('get_academic_calendar', {
+    title: 'Kalender akademik',
+    description: 'Jadwal semester Polinema: daftar ulang, UTS, UAS, remedial, libur akhir semester, dan hari libur nasional. Berlaku umum, bukan jadwal ujian per kelas. Hanya baca.',
+    inputSchema: { upcoming_only: z.boolean().optional().describe('Hanya agenda yang sedang berlangsung atau belum mulai') },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  }, async ({ upcoming_only }) => {
+    const today = wibToday.format(new Date());
+    const events = calendar.groups
+      .flatMap(group => group.events.map(event => ({ group: group.label, ...event,
+        state: event.ends_on < today ? 'selesai' : event.starts_on > today ? 'akan datang' : 'berlangsung' })))
+      .filter(event => !upcoming_only || event.state !== 'selesai')
+      .sort((a, b) => a.starts_on.localeCompare(b.starts_on));
+    return text(JSON.stringify({ today, year: calendar.year, covered: today >= calendar.starts_on && today <= calendar.ends_on,
+      source: calendar.source.page, events }, null, 2));
   });
 
   const courseSchema = { course_id: moodleId.describe('course_id dari list_agenda') };

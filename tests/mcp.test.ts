@@ -52,7 +52,7 @@ test('klien jarak jauh hanya mendapat tool baca dan prompt yang tidak memakai fi
 
   const tools = (await (await api(rpc('tools/list', {}, `?key=${token}`))).json()).result.tools as
     { name: string; annotations: { readOnlyHint: boolean } }[];
-  assert.deepEqual(tools.map(tool => tool.name), ['list_agenda', 'get_assignment', 'read_attachment', 'list_course_materials', 'get_course_material', 'read_course_material_file']);
+  assert.deepEqual(tools.map(tool => tool.name), ['list_agenda', 'get_assignment', 'read_attachment', 'get_academic_calendar', 'list_course_materials', 'get_course_material', 'read_course_material_file']);
   assert.ok(tools.every(tool => tool.annotations.readOnlyHint));
   const prompts = (await (await api(rpc('prompts/list', {}, `?key=${token}`))).json()).result.prompts as { name: string }[];
   assert.deepEqual(prompts.map(prompt => prompt.name), ['bantu-dari-materi', 'checklist-tugas']);
@@ -79,6 +79,24 @@ test('tool dijalankan lewat API agen dengan hash token dari alamat atau header',
   assert.match(result.content[0].text, /Token agen tidak valid/);
 });
 
+
+test('kalender akademik dijawab tanpa database atau kampus', async () => {
+  const { token } = createAgentToken();
+  const db = database({});
+  const call = async (args: object) => {
+    const response = await mcpApi(env, db.transport, noCampus)(rpc('tools/call',
+      { name: 'get_academic_calendar', arguments: args }, `?key=${token}`));
+    const result = (await response.json()).result;
+    assert.equal(result.isError, undefined);
+    return JSON.parse(result.content[0].text) as { today: string;
+      events: { title: string; starts_on: string; ends_on: string; state: string }[] };
+  };
+  const all = await call({});
+  assert.ok(all.events.some(event => event.title === 'Ujian Akhir Semester (UAS)' && event.starts_on === '2026-12-14'));
+  const upcoming = await call({ upcoming_only: true });
+  assert.deepEqual(upcoming.events, all.events.filter(event => event.ends_on >= upcoming.today));
+  assert.equal(db.calls.length, 0);
+});
 
 test('akses materi menolak token lama, mata kuliah lain, dan kuota habis sebelum login kampus', async () => {
   const { token, hash } = createAgentToken();
