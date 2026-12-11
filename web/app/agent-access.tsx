@@ -81,7 +81,7 @@ export function AgentAccess({ request, message }: { request: Request; message: (
     {/* Decorative: the intro below names the same apps, so the heading's accessible name stays short. */}
     <span className="agent-logos" aria-hidden="true">{(Object.keys(clients) as Client[]).map(id =>
       <span key={id} title={clients[id].label}><img src={`/agents/${logos[id]}.svg`} alt="" width={16} height={16}/></span>)}</span></h2>
-    <p>Hubungkan Claude, Codex, atau Antigravity untuk membaca tugas dan materi Moodle. Kalau masih pakai kunci lama, buat kunci baru untuk akses materi.</p>
+    <p>Hubungkan Claude, Codex, atau Antigravity untuk membaca tugas, materi Moodle, dan jadwal kuliah. Kalau masih pakai kunci lama, buat kunci baru untuk akses materi.</p>
     {error && <div role="alert" className="warning">{error}</div>}
     {!status ? <p role="status">Memeriksa kunci akses…</p> : status.token ? <>
       <p>Kunci akses aktif sejak {stamp(status.token.createdAt)}, berlaku sampai {stamp(status.token.expiresAt)}. Membuat kunci baru langsung menonaktifkan kunci lama.</p>

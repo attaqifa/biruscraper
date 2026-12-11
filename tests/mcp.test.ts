@@ -52,7 +52,7 @@ test('klien jarak jauh hanya mendapat tool baca dan prompt yang tidak memakai fi
 
   const tools = (await (await api(rpc('tools/list', {}, `?key=${token}`))).json()).result.tools as
     { name: string; annotations: { readOnlyHint: boolean } }[];
-  assert.deepEqual(tools.map(tool => tool.name), ['list_agenda', 'get_assignment', 'read_attachment', 'get_academic_calendar', 'list_course_materials', 'get_course_material', 'read_course_material_file']);
+  assert.deepEqual(tools.map(tool => tool.name), ['list_agenda', 'get_assignment', 'read_attachment', 'get_academic_calendar', 'get_class_schedule', 'list_course_materials', 'get_course_material', 'read_course_material_file']);
   assert.ok(tools.every(tool => tool.annotations.readOnlyHint));
   const prompts = (await (await api(rpc('prompts/list', {}, `?key=${token}`))).json()).result.prompts as { name: string }[];
   assert.deepEqual(prompts.map(prompt => prompt.name), ['bantu-dari-materi', 'checklist-tugas']);
@@ -96,6 +96,30 @@ test('kalender akademik dijawab tanpa database atau kampus', async () => {
   const upcoming = await call({ upcoming_only: true });
   assert.deepEqual(upcoming.events, all.events.filter(event => event.ends_on >= upcoming.today));
   assert.equal(db.calls.length, 0);
+});
+
+test('jadwal kuliah menolak token tidak sah dan hanya mengembalikan hari yang diminta', async () => {
+  const { token } = createAgentToken();
+  const call = async (answer: unknown, args: object = {}) => {
+    const db = database({ agent_schedule: answer });
+    const response = await mcpApi(env, db.transport, noCampus)(rpc('tools/call',
+      { name: 'get_class_schedule', arguments: args }, `?key=${token}`));
+    return (await response.json()).result as { isError?: boolean; content: { text: string }[] };
+  };
+
+  assert.equal((await call(null)).isError, true);
+
+  const meetings = [1, 2, 3, 4, 5, 6, 7].map(weekday => ({ weekday, starts_at: '07:00', ends_at: '08:40',
+    code: `MK0${weekday}`, title: 'Basis Data', lecturer: null, room: null, link: null }));
+  const answer = { connection: 'connected', schedule: { failed: false,
+    checked_at: '2026-12-01T00:00:00Z', week: { term: '2026/2027 Ganjil', class_name: 'TI-1A', meetings } } };
+  assert.equal((await call(answer)).content[0].text.match(/MK0\d/g)?.length, 7);
+  const today = (await call(answer, { day: 'today' })).content[0].text;
+  const tomorrow = (await call(answer, { day: 'tomorrow' })).content[0].text;
+  const code = (value: string) => Number(value.match(/MK0(\d)/)![1]);
+  assert.equal(today.match(/MK0\d/g)?.length, 1);
+  assert.equal(code(tomorrow), code(today) % 7 + 1);
+  assert.match((await call({ ...answer, schedule: null })).content[0].text, /belum pernah terbaca/);
 });
 
 test('akses materi menolak token lama, mata kuliah lain, dan kuota habis sebelum login kampus', async () => {

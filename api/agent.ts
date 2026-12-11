@@ -39,6 +39,10 @@ export function agentApi(env: NodeJS.ProcessEnv, database: typeof fetch = fetch,
         const snapshot = await store.rpc<object | null>('agent_snapshot', { p_token_hash: hash });
         return snapshot ? reply(200, snapshot) : denied();
       }
+      if (op === 'schedule') {
+        const schedule = await store.rpc<object | null>('agent_schedule', { p_token_hash: hash });
+        return schedule ? reply(200, schedule) : denied();
+      }
       if ((op !== 'assignment' && op !== 'attachment') || !id || !taskId.test(id)
         || (op === 'attachment' ? !file || !fileId.test(file) : file !== null)) return reply(400);
 
