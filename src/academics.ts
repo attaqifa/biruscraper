@@ -9,9 +9,18 @@ const ajax = '/first_load/yes';
 const absenceKinds = ['unexcused', 'excused', 'sick'] as const;
 type Absences = Record<typeof absenceKinds[number], number>;
 export type CourseAttendance = { title: string } & Absences;
-// `previous` is the regular semester before `term`: its alpa decides this semester's compensation (kompen).
 export type TermAttendance = { term: string; courses: CourseAttendance[] };
-export type Attendance = TermAttendance & { previous?: TermAttendance | null };
+// `term` and `courses` are the active semester. `terms` lists every regular semester up to it, oldest first: the alpa
+// of one semester is paid back as compensation (kompen) in the next. `previous` is the older snapshot shape.
+export type Attendance = TermAttendance & { terms?: TermAttendance[]; previous?: TermAttendance | null };
+const maxTerms = 16;
+
+// Every semester the snapshot knows, oldest first, including snapshots saved before `terms` existed.
+export function attendanceTerms(attendance: Attendance): TermAttendance[] {
+  if (attendance.terms?.length) return attendance.terms;
+  const current = { term: attendance.term, courses: attendance.courses };
+  return attendance.previous ? [attendance.previous, current] : [current];
+}
 export type Krs = { term: string | null; print_starts_on: string; print_ends_on: string };
 export type AcademicRead = { attendance: Attendance | null; krs: Krs | null; grades: Grades | null };
 
@@ -96,7 +105,7 @@ export async function readAcademics(session: CampusSession, home: Page, term: st
   }
   async function attendance() {
     if (!term) return null;
-    const signal = AbortSignal.timeout(12_000);
+    const signal = AbortSignal.timeout(25_000);
     const page = await menu('Presensi', attendancePath, signal);
     if (page.url.href !== SIAKAD + attendancePath + ajax) return null;
     const $ = load(page.body);
@@ -104,14 +113,18 @@ export async function readAcademics(session: CampusSession, home: Page, term: st
       .filter(option => /^20\d{2}[12]$/.test(option.value) && option.label);
     const active = options.filter(option => option.label === term);
     if (active.length !== 1) return null;
-    const current = parseAttendance(await session.readAttendance(active[0].value, signal), term);
-    if (!current) return null;
-    // Semester codes sort by year then 1 (ganjil) / 2 (genap), so the previous regular term is the largest code below.
-    const earlier = options.filter(option => option.value < active[0].value).sort((a, b) => b.value.localeCompare(a.value))[0];
-    if (!earlier) return { ...current, previous: null };
-    // An unreadable previous term fails the whole read so a stored compensation list is never replaced by nothing.
-    const previous = parseAttendance(await session.readAttendance(earlier.value, signal), earlier.label);
-    return previous ? { ...current, previous } : null;
+    // Semester codes sort by year then 1 (ganjil) / 2 (genap). Later terms listed in the picker have no attendance yet.
+    const listed = options.filter(option => option.value <= active[0].value).sort((a, b) => a.value.localeCompare(b.value))
+      .slice(-maxTerms);
+    const terms: TermAttendance[] = [];
+    for (const option of listed) {
+      // One unreadable semester fails the whole read, so a stored semester (and its kompen) never silently disappears.
+      const read = parseAttendance(await session.readAttendance(option.value, signal), option.label);
+      if (!read) return null;
+      terms.push(read);
+    }
+    const current = terms[terms.length - 1];
+    return { term: current.term, courses: current.courses, terms };
   }
   async function krs() {
     return parseKrs(await menu('Kartu Rencana Studi (KRS)', krsPath, AbortSignal.timeout(6_000)), term);

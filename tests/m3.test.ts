@@ -46,13 +46,14 @@ function serveCampus(options: { expiry?: boolean; rejectRefresh?: boolean; netwo
           <a class="ajaxify" href="${gradesPath}">Nilai Mahasiswa</a>` : ''));
     }
     if (url.href === SIAKAD + attendancePath + '/first_load/yes') return new Response('<select id="idThnSem">'
-      + '<option value="20252">2025/2026 Genap</option><option value="20261">2026/2027 Ganjil</option></select>');
+      + '<option value="20262">2026/2027 Genap</option><option value="20252">2025/2026 Genap</option>'
+      + '<option value="20253">2025/2026 Antara</option><option value="20261">2026/2027 Ganjil</option></select>');
     if (url.href === SIAKAD + ATTENDANCE_DATA_PATH) {
       const headers = new Headers(init?.headers);
       assert.equal(headers.get('Origin'), SIAKAD);
       assert.equal(headers.get('X-Requested-With'), 'XMLHttpRequest');
       assert.equal(init?.method, 'POST');
-      // The active term, then the term before it for the compensation checklist.
+      // Every regular term up to the active one; later and short (antara) terms are never read.
       assert.ok(['idThnSem=20261', 'idThnSem=20252'].includes(String(init?.body)));
       return new Response('<table><thead><tr><th>NO</th><th>MATA KULIAH</th><th>PERTEMUAN</th><th>TANGGAL</th>'
         + '<th>ALPHA</th><th>IJIN</th><th>SAKIT</th></tr></thead><tbody><tr><td colspan="7">Tidak ada data</td></tr></tbody></table>');
@@ -238,7 +239,7 @@ test('pekerja membaca jadwal dengan sesi SIAKAD yang sama dan tetap menyimpan tu
       lecturer: null, room: null, link: null },
   ] }]);
   assert.deepEqual(flow.academics, [{ attendance: { term: '2026/2027 Ganjil', courses: [],
-    previous: { term: '2025/2026 Genap', courses: [] } },
+    terms: [{ term: '2025/2026 Genap', courses: [] }, { term: '2026/2027 Ganjil', courses: [] }] },
     krs: { term: '2026/2027 Ganjil', print_starts_on: '2026-08-10', print_ends_on: '2026-09-14' },
     // Terms are stored oldest first; the current term has no published grades yet.
     grades: { official_ipk: null, terms: [
