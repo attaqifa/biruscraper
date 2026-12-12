@@ -1,5 +1,13 @@
 import type { TermAttendance } from './academics.ts';
 
+// Durations are printed the way SIAKAD prints them (3:0, 1:20), minus the ":0" when nothing is left over: 180 shows
+// as 3 and 200 as 3:20. The minutes are not zero-padded, like the campus site, so a number here matches what a
+// student reads there. Kompen is the same unit, just multiplied.
+export function clock(minutes: number) {
+  const rest = minutes % 60;
+  return Math.floor(minutes / 60) + (rest ? ':' + rest : '');
+}
+
 // One ticked course, as the owner's snapshot returns it. `paid_term` is the active semester when it was ticked;
 // ticks saved before it existed have none and count as paid in the semester right after the alpa.
 export type CompensationCheck = { term: string; title: string; done_at: string; paid_term?: string | null };

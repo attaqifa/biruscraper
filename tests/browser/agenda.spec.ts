@@ -61,14 +61,15 @@ test('Akademik menampilkan durasi presensi, periode cetak, dan data terakhir', a
   await expect(menu.getByRole('link', { name: 'Akademik' })).toHaveAttribute('aria-current', 'page');
   const attendance = page.getByRole('region', { name: 'Presensi' });
   const krs = page.getByRole('region', { name: 'Kartu Rencana Studi' });
-  await expect(attendance.getByRole('row', { name: /Basis Data/ })).toContainText('1 JP');
-  await expect(attendance.getByRole('row', { name: /Total/ })).toContainText('1,6 JP');
+  await expect(attendance.getByRole('row', { name: /Basis Data/ })).toContainText('0:50');
+  await expect(attendance.getByRole('row', { name: /Total/ })).toContainText('1:20');
   await expect(attendance.getByRole('link', { name: 'Buka presensi di SIAKAD' })).toHaveAttribute('href',
     'https://siakad.polinema.ac.id/mahasiswa/presensi/index/gm/akademik');
   await expect(krs.getByText('Periode cetak')).toBeVisible();
   await expect(krs.getByText('Sudah berakhir')).toBeVisible();
-  // The active term's alpa is paid back next semester, so its kompen is twice the alpa.
-  await expect(attendance.getByRole('row', { name: /Basis Data/ })).toContainText('2 JP');
+  // The active term's alpa is paid back next semester, so its kompen is twice the alpa. Durations read like SIAKAD without the trailing ":0".
+  await expect(attendance.getByRole('row', { name: /Basis Data/ })).toContainText('1:40');
+  await expect(attendance.getByRole('row', { name: /Basis Data/ })).not.toContainText(/JP|,\d/);
   await expect(attendance.getByRole('combobox')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   expect(await menu.evaluate(nav => nav.getBoundingClientRect().right <= document.documentElement.clientWidth - 10)).toBeTruthy();
@@ -112,32 +113,145 @@ test('Presensi memilih semester dan menghitung kompen yang berlipat tiap semeste
   const owed = attendance.getByRole('status', { name: 'Kompen semester ini' });
   const picker = attendance.getByRole('combobox', { name: 'Semester' });
   await expect(picker).toHaveValue('2026/2027 Ganjil');
-  // 1 JP × 4 (one semester late) + (2 + 1) JP × 2; one JP is 50 minutes.
-  await expect(owed).toContainText('Kompen yang harus dibayar semester ini: 10 JP');
-  await expect(owed).toContainText('Dari alpa 2025/2026 Ganjil: 4 JP (×4, telat 1 semester)');
-  await expect(owed).toContainText('berlipat jadi 20 JP');
+  // 0:50 × 4 (one semester late) + (1:40 + 0:50) × 2 = 3:20 + 5 (a zero remainder drops its ":0").
+  await expect(owed).toContainText('Kompen yang harus dibayar semester ini: 8:20');
+  await expect(owed).toContainText('Dari alpa 2025/2026 Ganjil: 3:20 (×4, telat 1 semester)');
+  await expect(owed).toContainText('berlipat jadi 16:40');
   await expect(attendance.getByRole('columnheader', { name: 'Kompen nanti' })).toBeVisible();
-  await expect(attendance.getByRole('row', { name: /Pemrograman Web/ })).toContainText('2 JP×2 semester depan');
+  await expect(attendance.getByRole('row', { name: /Pemrograman Web/ })).toContainText('1:40×2 semester depan');
   await expect(attendance.getByRole('checkbox')).toHaveCount(0);
 
   await owed.getByRole('button', { name: 'Buka 2025/2026 Ganjil' }).click();
   await expect(picker).toHaveValue('2025/2026 Ganjil');
-  await expect(attendance.getByRole('row', { name: /Algoritma/ })).toContainText('4 JP×4');
+  await expect(attendance.getByRole('row', { name: /Algoritma/ })).toContainText('3:20×4');
 
   await owed.getByRole('button', { name: 'Buka 2025/2026 Genap' }).click();
   await expect(picker).toHaveValue('2025/2026 Genap');
-  await expect(attendance.getByRole('row', { name: /Basis Data/ })).toContainText('4 JP');
+  await expect(attendance.getByRole('row', { name: /Basis Data/ })).toContainText('3:20');
   await expect(attendance.getByRole('row', { name: /Matematika Diskrit/ }).getByRole('checkbox')).toHaveCount(0);
   await attendance.getByRole('checkbox', { name: 'Kompen Basis Data lunas' }).check();
   expect(sent).toEqual([{ action: 'compensation', term: '2025/2026 Genap', title: 'Basis Data', done: true }]);
   await expect(attendance.getByRole('checkbox', { name: 'Kompen Basis Data lunas' })).toBeChecked();
   await expect(attendance.getByRole('row', { name: /Basis Data/ })).toContainText('Lunas ×2');
-  await expect(owed).toContainText('Kompen yang harus dibayar semester ini: 6 JP');
-  await expect(attendance.getByRole('row', { name: /Total/ })).toContainText('2 JPsisa dari 6 JP');
+  await expect(owed).toContainText(/Kompen yang harus dibayar semester ini: 5(?![:\d])/);
+  await expect(attendance.getByRole('row', { name: /Total/ })).toContainText('1:40sisa dari 5');
   await attendance.getByText('Cara menghitung kompen').click();
   await expect(attendance.getByText('berlipat 2× lagi', { exact: false })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await attendance.screenshot({ path: info.outputPath('attendance-compensation.png') });
+});
+
+test('Nilai dan IPK menampilkan grafik per semester, simulasi perbaikan nilai, dan rencana target', async ({ page }, info) => {
+  const now = '2026-11-30T01:00:00Z';
+  const course = (title: string, credits: number, letter: string | null) => ({ code: null, title, credits, letter, points: null });
+  // IPS 3,00 · 2,33 · 4,00 and the running IPK 3,00 · 2,67 · 2,86. Pemrograman Web has no grade yet, so its 3 SKS stay out.
+  const terms = [
+    { term: '2025/2026 Ganjil', official_ips: null, courses: [course('Algoritma', 3, 'A'), course('Basis Data', 3, 'C')] },
+    { term: '2025/2026 Genap', official_ips: null, courses: [course('Jaringan Komputer', 4, 'B+'), course('Statistika', 2, 'E')] },
+    { term: '2026/2027 Ganjil', official_ips: null, courses: [course('Pemrograman Web', 3, null), course('Etika', 2, 'A')] },
+  ];
+  const data: Snapshot = {
+    account: { connection: 'connected', sync: 'complete', last_attempt_at: now, last_complete_at: now },
+    courses: [], assignments: [],
+    academics: { grades: { data: { official_ipk: null, terms }, checked_at: now, failed: false } },
+  };
+  await page.route('**/api/member', route => route.fulfill({ json: data }));
+  await page.goto('/?view=akademik');
+  const grades = page.getByRole('region', { name: 'Nilai dan IPK' });
+
+  const summary = grades.locator('.grade-summary');
+  await expect(summary).toContainText('IPK2,86');
+  await expect(summary).toContainText('SKS bernilai14');
+  await expect(summary).toContainText('IPS terakhir4,00');
+  await expect(summary).toContainText('Naik ke Sangat memuaskan: IPK 3,01, kurang 0,15');
+
+  // Chart: one column per term, the latest graded term is selected, and hover, focus or tap moves the readout.
+  const chart = grades.locator('figure.grade-chart');
+  const columns = chart.getByRole('button');
+  const readout = chart.locator('.grade-readout');
+  await expect(columns).toHaveCount(3);
+  await expect(columns.nth(1)).toHaveAccessibleName('2025/2026 Genap: IPS 2,33, IPK setelah semester ini 2,67');
+  await expect(columns.nth(2)).toHaveAttribute('aria-pressed', 'true');
+  await expect(readout).toContainText('2026/2027 Ganjil · IPS 4,00');
+  await expect(readout).toContainText('IPK 2,86');
+  await columns.nth(1).click();
+  await expect(columns.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(readout).toContainText('2025/2026 Genap · IPS 2,33');
+  await expect(readout).toContainText('IPK 2,67');
+  await columns.nth(0).focus();
+  await expect(readout).toContainText('2025/2026 Ganjil · IPS 3,00 · IPK 3,00');
+  const aligned = await chart.evaluate(figure => {
+    const centers = (rects: DOMRect[]) => rects.map(rect => rect.x + rect.width / 2);
+    const buttons = centers([...figure.querySelectorAll('.grade-plot ol button')].map(node => node.getBoundingClientRect()));
+    const dots = [...figure.querySelectorAll('.grade-plot circle.gs-dot')].map(node => node.getBoundingClientRect());
+    const bar = figure.querySelector('.grade-plot .grade-col-bar')!.getBoundingClientRect();
+    return { dots: dots.length, x: centers(dots).map((center, index) => Math.abs(center - buttons[index])),
+      y: Math.abs(dots[0].y + dots[0].height / 2 - bar.y) };
+  });
+  expect(aligned.dots).toBe(3);
+  expect(Math.max(...aligned.x)).toBeLessThan(2); // each IPK dot sits above its own term's column
+  expect(aligned.y).toBeLessThan(2.5); // the first term's IPK equals its IPS, so the dot rides on its bar top
+
+  const table = grades.getByRole('table', { name: /IPS tiap semester/ });
+  await expect(table.getByRole('row', { name: /2025\/2026 Genap/ })).toContainText('2,33');
+  await expect(table.getByRole('row', { name: /2025\/2026 Genap/ })).toContainText('2,67');
+  await expect(grades.getByText('Nilai yang belum terbit tidak dihitung dalam IPS dan IPK.')).toBeVisible();
+  await expect(grades.locator('.grade-distribution')).toContainText('2 mk · 5 SKS');
+
+  // What if: pick a better letter for a course, see the IPK and predicate it would give, then start over.
+  const whatIf = grades.getByRole('region', { name: 'Perbaiki nilai, lihat dampaknya' });
+  const rows = whatIf.getByRole('listitem');
+  const outcome = whatIf.getByRole('status');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.first()).toContainText('Statistika');
+  await expect(rows.first()).toContainText('jadi A: +0,57');
+  await expect(rows.first()).toContainText('tanyakan aturan mengulang');
+  await expect(outcome).toContainText('IPK menjadi 4,00');
+  await expect(whatIf.getByRole('button', { name: 'Atur ulang' })).toHaveCount(0);
+  await whatIf.getByRole('combobox', { name: 'Nilai baru Statistika' }).selectOption('B');
+  await expect(outcome).toContainText('Dengan 1 mata kuliah diperbaiki, IPK menjadi 3,29 (+0,43 dari 2,86).');
+  await expect(outcome).toContainText('Predikat: Sangat memuaskan.');
+  await expect(summary).toContainText('IPK2,86'); // the real figures never move
+  await whatIf.getByRole('button', { name: 'Atur ulang' }).click();
+  await expect(outcome).toContainText('Pilih nilai baru');
+  await expect(whatIf.getByRole('button', { name: 'Atur ulang' })).toHaveCount(0);
+
+  // Planner: the next unreached predicate is the default goal, with the IPS it takes and how many terms each pace needs.
+  const planner = grades.getByRole('region', { name: 'Rencana mencapai target' });
+  const needed = planner.getByRole('status');
+  const scenarios = planner.getByRole('listitem');
+  await expect(planner.getByRole('button', { name: /^Memuaskan/ })).toHaveCount(0);
+  await expect(planner.getByRole('button', { name: 'Sangat memuaskan · 3,01' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(planner.getByLabel('Target IPK')).toHaveValue('3,01');
+  await expect(needed).toContainText('Perlu IPS minimal 3,12 semester depan');
+  await expect(needed).toContainText('B+ atau lebih');
+  await expect(scenarios.nth(0)).toContainText(/IPS 3,00\s*Tidak tercapai/);
+  await expect(scenarios.nth(1)).toContainText(/IPS 3,50\s*1 semester/);
+  await planner.getByRole('button', { name: 'Pujian · 3,51' }).click();
+  await expect(planner.getByLabel('Target IPK')).toHaveValue('3,51');
+  await expect(needed).toContainText('Perlu IPS minimal 3,97');
+  await expect(scenarios.nth(2)).toContainText(/IPS 4,00\s*1 semester/);
+  await planner.getByLabel('SKS semester depan').fill('0');
+  await expect(needed).toContainText('Isi target antara 0 dan 4 serta jumlah SKS lebih dari 0.');
+  await expect(scenarios).toHaveCount(0);
+  await planner.getByLabel('SKS semester depan').fill('20');
+  await planner.getByLabel('Target IPK').fill('2,5');
+  await expect(needed).toContainText('IPK sekarang sudah di atas target. Agar tidak turun di bawahnya, IPS minimal 2,25');
+  await planner.getByLabel('Target IPK').fill('1,1');
+  await expect(needed).toContainText('Target ini tetap tercapai');
+
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await grades.screenshot({ path: info.outputPath('grades.png') });
+
+  // A long study history must still fit: eight terms, the last one not graded yet.
+  const years = ['2023/2024', '2024/2025', '2025/2026', '2026/2027'];
+  data.academics!.grades!.data!.terms = years.flatMap(year => ['Ganjil', 'Genap'].map(half => year + ' ' + half)).map((term, index) => ({
+    term, official_ips: null, courses: [course('Mata kuliah ' + index, 4, index === 7 ? null : ['A', 'B+', 'B', 'C+'][index % 4])],
+  }));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(chart.getByRole('button')).toHaveCount(8);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await chart.screenshot({ path: info.outputPath('grades-long-history.png') });
 });
 
 test('kalender akademik memakai tanggal resmi dan menyertakan kedua semester', async ({ page }, info) => {

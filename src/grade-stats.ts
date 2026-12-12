@@ -79,23 +79,6 @@ export function distribution(grades: Grades) {
   return [...letters, 'Lain'].filter(letter => counts.has(letter)).map(letter => ({ letter, ...counts.get(letter)! }));
 }
 
-// D and E usually need attention (retake or remedial, per the department's rules).
-export const needsAttention = (grades: Grades) => grades.terms.flatMap(term => term.courses
-  .filter(course => course.letter && ['D', 'E'].includes(normalizeLetter(course.letter)))
-  .map(course => ({ term: term.term, ...course })));
-
-// Courses whose improvement to A would lift the IPK most: heavy credits with a low weight.
-export function biggestLevers(grades: Grades, limit = 3) {
-  const { credits } = totals(grades);
-  if (!credits) return [];
-  return grades.terms.flatMap(term => term.courses.map(course => ({ term: term.term, course, point: coursePoint(course) })))
-    .filter(entry => entry.point !== null && entry.point < 3)
-    .map(entry => ({ term: entry.term, title: entry.course.title, letter: entry.course.letter, credits: entry.course.credits,
-      gain: round2(entry.course.credits * (4 - entry.point!) / credits) }))
-    .sort((a, b) => b.gain - a.gain || a.title.localeCompare(b.title, 'id'))
-    .slice(0, limit);
-}
-
 export type TargetResult = { state: 'reached' | 'possible' | 'impossible'; ips: number | null };
 
 // The IPS needed next term to reach a target IPK, given the credits planned for that term.
@@ -116,4 +99,72 @@ export function predicate(ipk: number | null) {
   if (ipk > 3) return 'Sangat memuaskan';
   if (ipk >= 2.76) return 'Memuaskan';
   return null;
+}
+
+// The same thresholds as the lowest IPK (two decimals, as SIAKAD prints it) that earns each predicate, lowest first.
+export const predicateSteps = [
+  { name: 'Memuaskan', min: 2.76 }, { name: 'Sangat memuaskan', min: 3.01 }, { name: 'Pujian', min: 3.51 },
+] as const;
+
+// The next predicate above the current IPK and how far away it is; null at the top or without an IPK.
+export function nextPredicate(ipk: number | null) {
+  if (ipk === null) return null;
+  const step = predicateSteps.find(entry => ipk < entry.min - 1e-9);
+  return step ? { ...step, gap: round2(step.min - ipk) } : null;
+}
+
+// The lowest letter that, earned in every course, is enough for a given IPS.
+export const lowestLetterFor = (ips: number) => [...letters].reverse().find(letter => scale[letter] >= ips - 1e-9) ?? null;
+
+// How many terms at a steady IPS (a perfect 4.00 unless told otherwise) it takes to lift the IPK to a target.
+// 0 when it is already met, null when the IPS can never pull the average that high.
+export function termsToReach(current: Pick<Totals, 'credits' | 'weight'>, target: number, creditsPerTerm: number, ips = 4): number | null {
+  if (!(creditsPerTerm > 0) || !(target >= 0 && target <= 4)) return null;
+  const gap = target * current.credits - current.weight;
+  if (gap <= 1e-9) return 0;
+  if (ips <= target) return null;
+  return Math.ceil(gap / (creditsPerTerm * (ips - target)) - 1e-9);
+}
+
+export const courseKey = (term: string, course: GradeCourse) => term + '|' + (course.code ?? course.title);
+
+export type Improvable = {
+  key: string; term: string; title: string; letter: string; point: number; credits: number;
+  gain: number; weak: boolean; options: string[];
+};
+
+// Graded courses below A, the biggest possible IPK gain first. `gain` is what an A would add to the IPK, `weak` marks
+// D and E (usually a retake or remedial under the department's rules) and `options` are the better letters, lowest first.
+export function improvable(grades: Grades): Improvable[] {
+  const { credits } = totals(grades);
+  if (!credits) return [];
+  return grades.terms.flatMap(term => term.courses.map(course => ({ term: term.term, course, point: coursePoint(course) })))
+    .filter(entry => entry.point !== null && entry.point < 4 && entry.course.credits > 0)
+    .map(entry => {
+      const letter = entry.course.letter ? normalizeLetter(entry.course.letter) : '';
+      return {
+        key: courseKey(entry.term, entry.course), term: entry.term, title: entry.course.title, letter, point: entry.point!,
+        credits: entry.course.credits, gain: round2(entry.course.credits * (4 - entry.point!) / credits),
+        weak: letter === 'D' || letter === 'E', options: [...letters].reverse().filter(option => scale[option] > entry.point!),
+      };
+    })
+    .sort((a, b) => b.gain - a.gain || a.title.localeCompare(b.title, 'id'));
+}
+
+// The grades as they would stand if some courses ended in a new letter (a retake or remedial), keyed by courseKey.
+// Official figures no longer hold for a changed term, so they are dropped there.
+export function withLetters(grades: Grades, changes: Record<string, string>): Grades {
+  const changed = (term: GradeTerm, course: GradeCourse) => scale[changes[courseKey(term.term, course)]] !== undefined;
+  return {
+    official_ipk: Object.keys(changes).length ? null : grades.official_ipk,
+    terms: grades.terms.map(term => ({
+      ...term,
+      official_ips: term.courses.some(course => changed(term, course)) ? null : term.official_ips,
+      courses: term.courses.map(course => {
+        if (!changed(term, course)) return course;
+        const letter = changes[courseKey(term.term, course)];
+        return { ...course, letter, points: scale[letter] };
+      }),
+    })),
+  };
 }
