@@ -206,7 +206,8 @@ export default function Page() {
             detail="Untuk membuka agenda lagi, masuk dengan akun SIAKAD." run={() => action({ action: 'logout' })}/></section></section> :
         <>{warning}{view === 'materials' ? <CourseLibrary snapshot={snapshot} openSettings={() => navigate('settings')}/>
           : view === 'academics'
-          ? <Academics snapshot={snapshot} openSettings={() => navigate('settings')} refresh={refresh} disabled={disabled} retry={workerFailed}/>
+          ? <Academics snapshot={snapshot} openSettings={() => navigate('settings')} refresh={refresh} disabled={disabled} busy={busy}
+            retry={workerFailed} toggleCompensation={(term, title, done) => action({ action: 'compensation', term, title, done })}/>
           : <Agenda data={snapshot} openSettings={() => navigate('settings')} refresh={refresh} disabled={disabled} retry={workerFailed}/>}</>}
     </main></>;
 }

@@ -52,7 +52,8 @@ function serveCampus(options: { expiry?: boolean; rejectRefresh?: boolean; netwo
       assert.equal(headers.get('Origin'), SIAKAD);
       assert.equal(headers.get('X-Requested-With'), 'XMLHttpRequest');
       assert.equal(init?.method, 'POST');
-      assert.equal(String(init?.body), 'idThnSem=20261');
+      // The active term, then the term before it for the compensation checklist.
+      assert.ok(['idThnSem=20261', 'idThnSem=20252'].includes(String(init?.body)));
       return new Response('<table><thead><tr><th>NO</th><th>MATA KULIAH</th><th>PERTEMUAN</th><th>TANGGAL</th>'
         + '<th>ALPHA</th><th>IJIN</th><th>SAKIT</th></tr></thead><tbody><tr><td colspan="7">Tidak ada data</td></tr></tbody></table>');
     }
@@ -236,7 +237,8 @@ test('pekerja membaca jadwal dengan sesi SIAKAD yang sama dan tetap menyimpan tu
     { weekday: 1, starts_at: '09:00', ends_at: '11:00', code: 'MK01', title: 'Jaringan Komputer',
       lecturer: null, room: null, link: null },
   ] }]);
-  assert.deepEqual(flow.academics, [{ attendance: { term: '2026/2027 Ganjil', courses: [] },
+  assert.deepEqual(flow.academics, [{ attendance: { term: '2026/2027 Ganjil', courses: [],
+    previous: { term: '2025/2026 Genap', courses: [] } },
     krs: { term: '2026/2027 Ganjil', print_starts_on: '2026-08-10', print_ends_on: '2026-09-14' },
     // Terms are stored oldest first; the current term has no published grades yet.
     grades: { official_ipk: null, terms: [
