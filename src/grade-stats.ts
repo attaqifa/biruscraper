@@ -126,45 +126,24 @@ export function termsToReach(current: Pick<Totals, 'credits' | 'weight'>, target
   return Math.ceil(gap / (creditsPerTerm * (ips - target)) - 1e-9);
 }
 
-export const courseKey = (term: string, course: GradeCourse) => term + '|' + (course.code ?? course.title);
-
-export type Improvable = {
-  key: string; term: string; title: string; letter: string; point: number; credits: number;
-  gain: number; weak: boolean; options: string[];
-};
-
-// Graded courses below A, the biggest possible IPK gain first. `gain` is what an A would add to the IPK, `weak` marks
-// D and E (usually a retake or remedial under the department's rules) and `options` are the better letters, lowest first.
-export function improvable(grades: Grades): Improvable[] {
-  const { credits } = totals(grades);
-  if (!credits) return [];
-  return grades.terms.flatMap(term => term.courses.map(course => ({ term: term.term, course, point: coursePoint(course) })))
-    .filter(entry => entry.point !== null && entry.point < 4 && entry.course.credits > 0)
-    .map(entry => {
-      const letter = entry.course.letter ? normalizeLetter(entry.course.letter) : '';
-      return {
-        key: courseKey(entry.term, entry.course), term: entry.term, title: entry.course.title, letter, point: entry.point!,
-        credits: entry.course.credits, gain: round2(entry.course.credits * (4 - entry.point!) / credits),
-        weak: letter === 'D' || letter === 'E', options: [...letters].reverse().filter(option => scale[option] > entry.point!),
-      };
-    })
-    .sort((a, b) => b.gain - a.gain || a.title.localeCompare(b.title, 'id'));
+// The IPK after one more term of `nextCredits` SKS at an average of `ips`. Courses change every term, so this is the
+// lever a student still holds: the published grades of past terms stay as they are.
+export function projectIpk(current: Pick<Totals, 'credits' | 'weight'>, nextCredits: number, ips: number): number | null {
+  if (!(nextCredits > 0) || !(ips >= 0 && ips <= 4)) return null;
+  return round2((current.weight + ips * nextCredits) / (current.credits + nextCredits));
 }
 
-// The grades as they would stand if some courses ended in a new letter (a retake or remedial), keyed by courseKey.
-// Official figures no longer hold for a changed term, so they are dropped there.
-export function withLetters(grades: Grades, changes: Record<string, string>): Grades {
-  const changed = (term: GradeTerm, course: GradeCourse) => scale[changes[courseKey(term.term, course)]] !== undefined;
-  return {
-    official_ipk: Object.keys(changes).length ? null : grades.official_ipk,
-    terms: grades.terms.map(term => ({
-      ...term,
-      official_ips: term.courses.some(course => changed(term, course)) ? null : term.official_ips,
-      courses: term.courses.map(course => {
-        if (!changed(term, course)) return course;
-        const letter = changes[courseKey(term.term, course)];
-        return { ...course, letter, points: scale[letter] };
-      }),
-    })),
-  };
+export type WeakCourse = { term: string; title: string; letter: string; credits: number };
+
+// Published D and E grades, which the department's rules usually require to retake or remediate. A course that a later
+// term lists again under the same title with a better grade has been dealt with and is left out.
+export function weakCourses(grades: Grades): WeakCourse[] {
+  const entries = grades.terms.flatMap((term, index) => term.courses.map(course => ({ index, term: term.term, course,
+    letter: course.letter ? normalizeLetter(course.letter) : '', point: coursePoint(course) })));
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  return entries
+    .filter(entry => (entry.letter === 'D' || entry.letter === 'E') && entry.point !== null)
+    .filter(entry => !entries.some(later => later.index > entry.index && same(later.course.title, entry.course.title)
+      && later.point !== null && later.point > entry.point!))
+    .map(entry => ({ term: entry.term, title: entry.course.title, letter: entry.letter, credits: entry.course.credits }));
 }

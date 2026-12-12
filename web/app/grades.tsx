@@ -1,10 +1,10 @@
 'use client';
 
 import { useId, useState } from 'react';
-import { RotateCcw } from 'lucide-react';
+import { TriangleAlert } from 'lucide-react';
 import {
-  distribution, improvable, lowestLetterFor, nextPredicate, predicate, predicateSteps, requiredIps, termSummaries,
-  termsToReach, totals, withLetters, type Grades, type TermSummary, type Totals,
+  distribution, lowestLetterFor, nextPredicate, predicate, predicateSteps, projectIpk, requiredIps, termSummaries,
+  termsToReach, totals, weakCourses, type Grades, type TermSummary, type Totals,
 } from '../../src/grade-stats.ts';
 
 const ip = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -74,13 +74,13 @@ function TrendChart({ summaries, goal }: { summaries: TermSummary[]; goal: { nam
   </figure>;
 }
 
-function Planner({ current, ipk }: { current: Pick<Totals, 'credits' | 'weight'>; ipk: number }) {
+type Plan = { current: Pick<Totals, 'credits' | 'weight'>; ipk: number; perTerm: number };
+
+function Planner({ current, ipk, perTerm }: Plan) {
   const id = useId();
   const open = predicateSteps.filter(step => ipk < step.min - 1e-9);
   const [target, setTarget] = useState(() => ip.format(open[0]?.min ?? nextGoal(ipk)));
-  const [credits, setCredits] = useState('20');
   const goal = number(target);
-  const perTerm = number(credits);
   const result = requiredIps(current, goal, perTerm);
   const valid = result.ips !== null;
   const letter = result.state === 'possible' ? lowestLetterFor(result.ips!) : null;
@@ -88,7 +88,8 @@ function Planner({ current, ipk }: { current: Pick<Totals, 'credits' | 'weight'>
     ? [3, 3.5, 4].map(value => ({ value, terms: termsToReach(current, goal, perTerm, value) })) : [];
 
   return <section className="grade-panel" aria-labelledby={id + 'title'}>
-    <h3 id={id + 'title'}>Rencana mencapai target</h3>
+    <h4 id={id + 'title'}>Rencana mencapai target</h4>
+    <p className="grade-hint">Isi target IPK, lihat IPS yang dibutuhkan.</p>
     {open.length > 0 && <div className="grade-chips" role="group" aria-label="Target cepat">
       {open.map(step => <button key={step.name} type="button" aria-pressed={goal === step.min}
         onClick={() => setTarget(ip.format(step.min))}>{step.name} · {ip.format(step.min)}</button>)}
@@ -96,9 +97,6 @@ function Planner({ current, ipk }: { current: Pick<Totals, 'credits' | 'weight'>
     <div className="grade-fields">
       <label htmlFor={id + 'target'}>Target IPK
         <input id={id + 'target'} inputMode="decimal" value={target} onChange={event => setTarget(event.target.value)}/>
-      </label>
-      <label htmlFor={id + 'credits'}>SKS semester depan
-        <input id={id + 'credits'} inputMode="numeric" value={credits} onChange={event => setCredits(event.target.value)}/>
       </label>
     </div>
     <p role="status" className="grade-result">
@@ -118,62 +116,59 @@ function Planner({ current, ipk }: { current: Pick<Totals, 'credits' | 'weight'>
   </section>;
 }
 
-const COLLAPSED = 6;
+// IPS values a student can reach for in one click; the first chip repeats the latest term.
+const paces = [2.5, 3, 3.5, 4];
 
-function WhatIf({ grades, before }: { grades: Grades; before: number | null }) {
+function NextTerm({ current, ipk, perTerm, before, latest }: Plan & { before: number | null; latest: number | null }) {
   const id = useId();
-  const options = improvable(grades);
-  const [changes, setChanges] = useState<Record<string, string>>({});
-  const [all, setAll] = useState(false);
-  const count = Object.keys(changes).length;
-  const scenario = totals(withLetters(grades, changes));
-  const best = totals(withLetters(grades, Object.fromEntries(options.map(option => [option.key, 'A']))));
-  const visible = options.filter((option, index) => all || index < COLLAPSED || changes[option.key]);
-  const hidden = options.length - visible.length;
-  const set = (key: string, letter: string) => setChanges(previous => {
-    const next = { ...previous };
-    if (letter) next[key] = letter; else delete next[key];
-    return next;
-  });
+  const [value, setValue] = useState(() => ip.format(latest ?? 3));
+  const ips = number(value);
+  const after = projectIpk(current, perTerm, ips);
+  const honor = after === null ? null : predicate(after);
+  const letter = after === null ? null : lowestLetterFor(ips);
+  const chips = [...new Set([...(latest === null ? [] : [latest]), ...paces])];
 
   return <section className="grade-panel" aria-labelledby={id + 'title'}>
-    <h3 id={id + 'title'}>Perbaiki nilai, lihat dampaknya</h3>
-    {!options.length ? <p>Semua mata kuliah sudah bernilai A.</p> : <>
-      <div className="grade-whatif-result">
-        <p role="status">{count && scenario.ipk !== null ? <>
-          Dengan {count} mata kuliah diperbaiki, IPK menjadi <strong>{ip.format(scenario.ipk)}</strong>
-          {before !== null && <> ({delta.format(round2(scenario.ipk - before))} dari {ip.format(before)})</>}.
-          {' '}Predikat: {predicate(scenario.ipk) ?? 'belum masuk kategori predikat'}.
-        </> : <>
-          Pilih nilai baru di tiap mata kuliah untuk melihat dampaknya pada IPK. Kalau semua nilai di bawah A jadi A,
-          IPK menjadi <strong>{best.ipk === null ? '–' : ip.format(best.ipk)}</strong>.
-        </>}</p>
-        {count > 0 && <button type="button" className="grade-reset" onClick={() => setChanges({})}>
-          <RotateCcw size={14} aria-hidden="true"/>Atur ulang</button>}
-      </div>
-      <ul className="grade-rows">{visible.map(option => <li key={option.key}
-        className={'grade-row' + (option.weak ? ' weak' : '') + (changes[option.key] ? ' changed' : '')}>
-        <div>
-          <strong>{option.title}</strong>
-          <small>{option.term} · {option.credits} SKS · jadi A: +{ip.format(option.gain)}</small>
-          {option.weak && <small>Nilai {option.letter}: tanyakan aturan mengulang atau perbaikan ke dosen wali.</small>}
-        </div>
-        <div className="grade-pick">
-          <span className="grade-letter">{option.letter}</span><span aria-hidden="true">→</span>
-          <select aria-label={`Nilai baru ${option.title}`} value={changes[option.key] ?? ''}
-            onChange={event => set(option.key, event.target.value)}>
-            <option value="">Tetap {option.letter}</option>
-            {option.options.map(letter => <option key={letter} value={letter}>{letter}</option>)}
-          </select>
-        </div>
-      </li>)}</ul>
-      {(hidden > 0 || all) && options.length > COLLAPSED && <button type="button" className="link-button" aria-expanded={all}
-        onClick={() => setAll(!all)}>{all ? 'Tampilkan lebih sedikit' : `Tampilkan ${hidden} lainnya`}</button>}
-    </>}
+    <h4 id={id + 'title'}>Simulasi semester depan</h4>
+    <p className="grade-hint">Isi IPS yang Anda perkirakan, lihat IPK sesudahnya.</p>
+    <div className="grade-chips" role="group" aria-label="IPS cepat">
+      {chips.map(pace => <button key={pace} type="button" aria-pressed={ips === pace} onClick={() => setValue(ip.format(pace))}>
+        {pace === latest ? `Sama seperti terakhir · ${ip.format(pace)}` : ip.format(pace)}</button>)}
+    </div>
+    <div className="grade-fields">
+      <label htmlFor={id + 'ips'}>IPS semester depan
+        <input id={id + 'ips'} inputMode="decimal" value={value} onChange={event => setValue(event.target.value)}/>
+      </label>
+    </div>
+    <p role="status" className="grade-result">
+      {after === null ? 'Isi IPS antara 0 dan 4 serta jumlah SKS lebih dari 0.' : <>
+        IPK menjadi <strong>{ip.format(after)}</strong>
+        {before !== null && <> ({delta.format(round2(after - before))} dari {ip.format(before)})</>}.
+        {' '}Predikat: {honor ?? 'belum masuk kategori predikat'}
+        {honor && honor !== predicate(ipk) && after > ipk && ' (naik)'}.
+        {letter && <> IPS ini setara rata-rata nilai <strong>{letter}</strong>{letter !== 'A' && ' atau lebih'}.</>}
+      </>}
+    </p>
   </section>;
 }
 
+function WeakNotice({ grades }: { grades: Grades }) {
+  const weak = weakCourses(grades);
+  if (!weak.length) return null;
+  return <div className="grade-alert" role="note" aria-label="Nilai D atau E">
+    <TriangleAlert size={18} aria-hidden="true"/>
+    <div>
+      <strong>Nilai D atau E ({weak.length} mata kuliah)</strong>
+      <ul>{weak.map(course => <li key={course.term + course.title}>
+        {course.title} · nilai {course.letter} · {course.credits} SKS · {course.term}</li>)}</ul>
+      <p>Nilai ini biasanya perlu diulang atau diperbaiki menurut aturan jurusan. Tanyakan caranya ke dosen wali.</p>
+    </div>
+  </div>;
+}
+
 export function GradeStats({ grades }: { grades: Grades }) {
+  const sksId = useId();
+  const [credits, setCredits] = useState('20');
   const summaries = termSummaries(grades);
   const total = totals(grades);
   const shown = total.official ?? total.ipk;
@@ -212,11 +207,19 @@ export function GradeStats({ grades }: { grades: Grades }) {
       </tr>)}</tbody>
     </table>
     {pending && <p className="grade-note">Nilai yang belum terbit tidak dihitung dalam IPS dan IPK.</p>}
+    <WeakNotice grades={grades}/>
 
-    <div className="grade-columns">
-      <WhatIf grades={grades} before={total.ipk}/>
-      <Planner current={total} ipk={shown}/>
-    </div>
+    <section className="grade-next" aria-labelledby={sksId + 'title'}>
+      <h3 id={sksId + 'title'}>Semester depan</h3>
+      <p className="grade-note">Mata kuliah berganti tiap semester, jadi IPK digerakkan lewat IPS semester berikutnya.</p>
+      <label className="grade-credits" htmlFor={sksId}>SKS yang akan diambil
+        <input id={sksId} inputMode="numeric" value={credits} onChange={event => setCredits(event.target.value)}/>
+      </label>
+      <div className="grade-columns">
+        <NextTerm current={total} ipk={shown} perTerm={number(credits)} before={total.ipk} latest={latest?.ips ?? null}/>
+        <Planner current={total} ipk={shown} perTerm={number(credits)}/>
+      </div>
+    </section>
 
     <div className="grade-distribution">
       <h3>Sebaran nilai</h3>

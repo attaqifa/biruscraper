@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { distribution, improvable, lowestLetterFor, nextPredicate, predicate, requiredIps, termSummaries, termsToReach, totals,
-  withLetters, type GradeCourse, type Grades } from '../src/grade-stats.ts';
+import { distribution, lowestLetterFor, nextPredicate, predicate, projectIpk, requiredIps, termSummaries, termsToReach, totals,
+  weakCourses, type GradeCourse, type Grades } from '../src/grade-stats.ts';
 
 const course = (title: string, credits: number, letter: string | null, points: number | null = null): GradeCourse =>
   ({ code: null, title, credits, letter, points });
@@ -37,31 +37,22 @@ test('sebaran huruf menyatukan ejaan AB dan B+ serta mengabaikan nilai yang belu
   ]);
 });
 
-test('mata kuliah yang bisa diperbaiki diurutkan dari dampak terbesar dan menandai D dan E', () => {
-  const rows = improvable(grades);
-  // Total graded credits are 13: Statistika E 2 -> 2*4/13, Basis Data C 2 -> 2*2/13, Jaringan B+ 4 -> 4*0.5/13, Etika AB 2 -> 2*0.5/13.
-  assert.deepEqual(rows.map(row => [row.title, row.letter, row.gain, row.weak]), [
-    ['Statistika', 'E', 0.62, true], ['Basis Data', 'C', 0.31, false], ['Jaringan', 'B+', 0.15, false], ['Etika', 'B+', 0.08, false],
-  ]);
-  assert.deepEqual(rows[1].options, ['C+', 'B', 'B+', 'A']);
-  assert.equal(rows.some(row => row.title === 'Algoritma' || row.title === 'Pemrograman Web'), false);
-  assert.deepEqual(improvable({ official_ipk: null, terms: [] }), []);
+test('IPK setelah satu semester lagi dihitung dari IPS dan SKS semester depan', () => {
+  const current = totals(grades); // 13 SKS, bobot 37, IPK 2,85
+  assert.equal(projectIpk(current, 20, 3.5), 3.24); // (37 + 70) / 33
+  assert.equal(projectIpk(current, 20, 0), 1.12); // (37 + 0) / 33
+  assert.equal(projectIpk({ credits: 0, weight: 0 }, 18, 3), 3);
+  assert.equal(projectIpk(current, 0, 3), null);
+  assert.equal(projectIpk(current, 20, 4.5), null);
+  assert.equal(projectIpk(current, 20, NaN), null);
 });
 
-test('IPK setelah perbaikan dihitung ulang dan nilai resmi dari halaman dilepas pada semester yang berubah', () => {
-  const [, genap] = grades.terms;
-  const key = '2025/2026 Genap|Statistika';
-  const better = withLetters(grades, { [key]: 'B' });
-  assert.equal(totals(better).ipk, 3.31); // (4*3 + 2*2 + 3.5*4 + 3*2 + 3.5*2) / 13 = 43 / 13
-  assert.equal(totals(better).official, null);
-  assert.equal(better.terms[1].courses[1].letter, 'B');
-  assert.equal(totals(grades).ipk, 2.85); // the original stays untouched
-  assert.equal(grades.terms[1], genap);
-  // An unknown letter is ignored, and an empty change keeps the official figures.
-  assert.equal(totals(withLetters(grades, { [key]: 'Z' })).ipk, 2.85);
-  const official: Grades = { official_ipk: 3.1, terms: [{ term: 'X', official_ips: 3.9, courses: [course('A', 2, 'B')] }] };
-  assert.equal(totals(withLetters(official, {})).official, 3.1);
-  assert.equal(withLetters(official, { 'X|A': 'A' }).terms[0].official_ips, null);
+test('nilai D dan E terbit didaftar, kecuali yang sudah diulang dengan nilai lebih baik', () => {
+  assert.deepEqual(weakCourses(grades), [{ term: '2025/2026 Genap', title: 'Statistika', letter: 'E', credits: 2 }]);
+  const retaken: Grades = { official_ipk: null, terms: [...grades.terms,
+    { term: '2026/2027 Genap', official_ips: null, courses: [course('statistika ', 2, 'C'), course('Fisika', 3, 'd')] }] };
+  assert.deepEqual(weakCourses(retaken), [{ term: '2026/2027 Genap', title: 'Fisika', letter: 'D', credits: 3 }]);
+  assert.deepEqual(weakCourses({ official_ipk: null, terms: [] }), []);
 });
 
 test('predikat berikutnya, selisihnya, dan huruf yang cukup untuk suatu IPS', () => {

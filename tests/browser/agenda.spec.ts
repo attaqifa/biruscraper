@@ -141,7 +141,7 @@ test('Presensi memilih semester dan menghitung kompen yang berlipat tiap semeste
   await attendance.screenshot({ path: info.outputPath('attendance-compensation.png') });
 });
 
-test('Nilai dan IPK menampilkan grafik per semester, simulasi perbaikan nilai, dan rencana target', async ({ page }, info) => {
+test('Nilai dan IPK menampilkan grafik per semester, peringatan nilai E, simulasi semester depan, dan rencana target', async ({ page }, info) => {
   const now = '2026-11-30T01:00:00Z';
   const course = (title: string, credits: number, letter: string | null) => ({ code: null, title, credits, letter, points: null });
   // IPS 3,00 · 2,33 · 4,00 and the running IPK 3,00 · 2,67 · 2,86. Pemrograman Web has no grade yet, so its 3 SKS stay out.
@@ -198,23 +198,31 @@ test('Nilai dan IPK menampilkan grafik per semester, simulasi perbaikan nilai, d
   await expect(grades.getByText('Nilai yang belum terbit tidak dihitung dalam IPS dan IPK.')).toBeVisible();
   await expect(grades.locator('.grade-distribution')).toContainText('2 mk · 5 SKS');
 
-  // What if: pick a better letter for a course, see the IPK and predicate it would give, then start over.
-  const whatIf = grades.getByRole('region', { name: 'Perbaiki nilai, lihat dampaknya' });
-  const rows = whatIf.getByRole('listitem');
-  const outcome = whatIf.getByRole('status');
-  await expect(rows).toHaveCount(3);
-  await expect(rows.first()).toContainText('Statistika');
-  await expect(rows.first()).toContainText('jadi A: +0,57');
-  await expect(rows.first()).toContainText('tanyakan aturan mengulang');
-  await expect(outcome).toContainText('IPK menjadi 4,00');
-  await expect(whatIf.getByRole('button', { name: 'Atur ulang' })).toHaveCount(0);
-  await whatIf.getByRole('combobox', { name: 'Nilai baru Statistika' }).selectOption('B');
-  await expect(outcome).toContainText('Dengan 1 mata kuliah diperbaiki, IPK menjadi 3,29 (+0,43 dari 2,86).');
-  await expect(outcome).toContainText('Predikat: Sangat memuaskan.');
+  // D and E grades get a note with an icon and a label, not a colour alone.
+  const weak = grades.getByRole('note', { name: 'Nilai D atau E' });
+  await expect(weak).toContainText('Nilai D atau E (1 mata kuliah)');
+  await expect(weak).toContainText('Statistika · nilai E · 2 SKS · 2025/2026 Genap');
+  await expect(weak).toContainText('Tanyakan caranya ke dosen wali.');
+
+  // Next term: past grades stay as they are, so the simulation starts from the latest IPS and moves the IPK forward.
+  const credits = grades.getByLabel('SKS yang akan diambil');
+  await expect(credits).toHaveValue('20');
+  const simulation = grades.getByRole('region', { name: 'Simulasi semester depan' });
+  const projected = simulation.getByRole('status');
+  await expect(simulation.getByLabel('IPS semester depan')).toHaveValue('4,00');
+  await expect(simulation.getByRole('button', { name: 'Sama seperti terakhir · 4,00' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(simulation.getByRole('button')).toHaveCount(4);
+  await expect(projected).toContainText('IPK menjadi 3,53 (+0,67 dari 2,86). Predikat: Pujian (naik).');
+  await expect(projected).toContainText('setara rata-rata nilai A.');
+  await simulation.getByRole('button', { name: '3,00', exact: true }).click();
+  await expect(simulation.getByLabel('IPS semester depan')).toHaveValue('3,00');
+  await expect(projected).toContainText('IPK menjadi 2,94 (+0,08 dari 2,86). Predikat: Memuaskan.');
+  await expect(projected).toContainText('B atau lebih');
+  await simulation.getByLabel('IPS semester depan').fill('5');
+  await expect(projected).toContainText('Isi IPS antara 0 dan 4');
+  await simulation.getByLabel('IPS semester depan').fill('3,5');
+  await expect(projected).toContainText('IPK menjadi 3,24');
   await expect(summary).toContainText('IPK2,86'); // the real figures never move
-  await whatIf.getByRole('button', { name: 'Atur ulang' }).click();
-  await expect(outcome).toContainText('Pilih nilai baru');
-  await expect(whatIf.getByRole('button', { name: 'Atur ulang' })).toHaveCount(0);
 
   // Planner: the next unreached predicate is the default goal, with the IPS it takes and how many terms each pace needs.
   const planner = grades.getByRole('region', { name: 'Rencana mencapai target' });
@@ -231,10 +239,11 @@ test('Nilai dan IPK menampilkan grafik per semester, simulasi perbaikan nilai, d
   await expect(planner.getByLabel('Target IPK')).toHaveValue('3,51');
   await expect(needed).toContainText('Perlu IPS minimal 3,97');
   await expect(scenarios.nth(2)).toContainText(/IPS 4,00\s*1 semester/);
-  await planner.getByLabel('SKS semester depan').fill('0');
+  await credits.fill('0'); // one SKS field drives both panels
   await expect(needed).toContainText('Isi target antara 0 dan 4 serta jumlah SKS lebih dari 0.');
+  await expect(projected).toContainText('Isi IPS antara 0 dan 4 serta jumlah SKS lebih dari 0.');
   await expect(scenarios).toHaveCount(0);
-  await planner.getByLabel('SKS semester depan').fill('20');
+  await credits.fill('20');
   await planner.getByLabel('Target IPK').fill('2,5');
   await expect(needed).toContainText('IPK sekarang sudah di atas target. Agar tidak turun di bawahnya, IPS minimal 2,25');
   await planner.getByLabel('Target IPK').fill('1,1');
