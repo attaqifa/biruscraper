@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { compensation, compensationFactor, compensationOwed } from '../src/compensation.ts';
+import { clock, compensation, compensationFactor, compensationOwed } from '../src/compensation.ts';
 
 const course = (title: string, unexcused: number) => ({ title, unexcused, excused: 0, sick: 0 });
 const terms = [
@@ -46,4 +46,12 @@ test('total kompen semester ini menjumlahkan semua semester lama yang belum luna
   assert.deepEqual(owed.lists.map(list => [list.term, list.remaining]), [['2025/2026 Ganjil', 120], ['2025/2026 Genap', 120]]);
   assert.deepEqual([owed.remaining, owed.due, owed.next], [240, 340, 480]);
   assert.deepEqual(compensationOwed([terms[2]], []), { lists: [], remaining: 0, due: 0, next: 0 });
+});
+
+test('durasi ditulis seperti SIAKAD, tanpa :0 di belakang', () => {
+  // SIAKAD prints 3:0, 1:0 and 0:0; the same minutes are shown here as 3, 1 and 0.
+  assert.deepEqual([180, 60, 0].map(clock), ['3', '1', '0']);
+  // A remainder keeps SIAKAD's H:M shape, minutes unpadded.
+  assert.deepEqual([200, 80, 65, 725].map(clock), ['3:20', '1:20', '1:5', '12:5']);
+  assert.equal(clock(360), '6');
 });
