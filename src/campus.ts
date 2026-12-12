@@ -5,6 +5,8 @@ export const SIAKAD = 'https://siakad.polinema.ac.id';
 export const SPADA = 'https://slc.polinema.ac.id';
 export const MOODLE = 'https://lmsslc.polinema.ac.id';
 export const ATTENDANCE_DATA_PATH = '/mahasiswa/presensi/load_DataPresensiPerSemester/';
+export const GRADES_DATA_PATH = '/mahasiswa/akademik/load_DataAkademikPerSemester/';
+const termData = new Set([SIAKAD + ATTENDANCE_DATA_PATH, SIAKAD + GRADES_DATA_PATH]);
 const origins = new Set([SIAKAD, SPADA, MOODLE]);
 export class CampusError extends Error {}
 export class CampusAuthRequired extends CampusError {}
@@ -37,6 +39,12 @@ export class CampusSession {
   readAttendance(semester: string, signal: AbortSignal) {
     if (!/^20\d{2}[12]$/.test(semester)) throw new CampusError('Semester presensi tidak valid.');
     return this.read(SIAKAD + ATTENDANCE_DATA_PATH, new URLSearchParams({ idThnSem: semester }), true, signal);
+  }
+
+  // Semester codes end in 1 (ganjil), 2 (genap), or 3 (antara/pendek).
+  readGrades(semester: string, signal: AbortSignal) {
+    if (!/^20\d{2}[123]$/.test(semester)) throw new CampusError('Semester nilai tidak valid.');
+    return this.read(SIAKAD + GRADES_DATA_PATH, new URLSearchParams({ idThnSem: semester }), true, signal);
   }
 
   async readAssignmentFile(target: URL) {
@@ -73,7 +81,7 @@ export class CampusSession {
       if (ajaxMenu && url.origin === SIAKAD) headers.set('X-Requested-With', 'XMLHttpRequest');
       if (form) {
         const login = url.href === SIAKAD + '/login';
-        if (!login && !(ajaxMenu && url.href === SIAKAD + ATTENDANCE_DATA_PATH)) {
+        if (!login && !(ajaxMenu && termData.has(url.href))) {
           throw new CampusError('Tujuan formulir kampus tidak cocok.');
         }
         headers.set('X-Requested-With', 'XMLHttpRequest');

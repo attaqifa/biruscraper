@@ -1,5 +1,7 @@
 import { load } from 'cheerio';
 import { ATTENDANCE_DATA_PATH, SIAKAD, compact, uniqueLink, type CampusSession, type Page } from './campus.ts';
+import type { Grades } from './grade-stats.ts';
+import { readGrades } from './grades.ts';
 
 export const attendancePath = '/mahasiswa/presensi/index/gm/akademik';
 export const krsPath = '/mahasiswa/krs/index/gm/akademik';
@@ -9,8 +11,9 @@ type Absences = Record<typeof absenceKinds[number], number>;
 export type CourseAttendance = { title: string } & Absences;
 export type Attendance = { term: string; courses: CourseAttendance[] };
 export type Krs = { term: string | null; print_starts_on: string; print_ends_on: string };
-export type AcademicRead = { attendance: Attendance | null; krs: Krs | null };
+export type AcademicRead = { attendance: Attendance | null; krs: Krs | null; grades: Grades | null };
 
+const settled = <T>(result: PromiseSettledResult<T>) => result.status === 'fulfilled' ? result.value : null;
 const blank = (): Absences => ({ unexcused: 0, excused: 0, sick: 0 });
 
 function duration(text: string) {
@@ -102,7 +105,8 @@ export async function readAcademics(session: CampusSession, home: Page, term: st
   async function krs() {
     return parseKrs(await menu('Kartu Rencana Studi (KRS)', krsPath, AbortSignal.timeout(6_000)), term);
   }
-  const [attendanceResult, krsResult] = await Promise.allSettled([attendance(), krs()]);
-  return { attendance: attendanceResult.status === 'fulfilled' ? attendanceResult.value : null,
-    krs: krsResult.status === 'fulfilled' ? krsResult.value : null };
+  // Each source is read on its own: one failure leaves the others (and that source's last snapshot) intact.
+  const [attendanceResult, krsResult, gradesResult] = await Promise.allSettled([attendance(), krs(),
+    readGrades(session, home, AbortSignal.timeout(15_000))]);
+  return { attendance: settled(attendanceResult), krs: settled(krsResult), grades: settled(gradesResult) };
 }

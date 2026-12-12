@@ -2,6 +2,7 @@ import { ArrowUpRight, CircleAlert, Clock3, RefreshCw } from 'lucide-react';
 import type { CourseAttendance } from '../../src/academics.ts';
 import { courseTones, stamp, wibDate, type AcademicSnapshot, type CourseTones, type Snapshot } from './model';
 import { CourseDot } from './course-dot';
+import { GradeStats } from './grades';
 
 const columns = [['unexcused', 'Alpa'], ['excused', 'Izin'], ['sick', 'Sakit']] as const;
 const date = new Intl.DateTimeFormat('id-ID', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -43,6 +44,7 @@ export function Academics({ snapshot, disabled, retry, openSettings, refresh }: 
 }) {
   const attendance = snapshot.academics?.attendance;
   const krs = snapshot.academics?.krs;
+  const grades = snapshot.academics?.grades;
   const connected = snapshot.account.connection === 'connected';
   const working = snapshot.account.sync === 'running' || snapshot.account.sync === 'queued';
   const stopped = !working && snapshot.account.sync === 'failed';
@@ -59,7 +61,7 @@ export function Academics({ snapshot, disabled, retry, openSettings, refresh }: 
         <span>{connected ? retry ? 'Coba perbarui lagi' : working ? 'Memperbarui…' : 'Perbarui sekarang'
           : snapshot.account.connection === 'reconnect' ? 'Hubungkan kembali' : 'Aktifkan sinkronisasi'}</span>
       </button>
-      <p>{term ?? 'Presensi dan KRS dari SIAKAD'}</p>
+      <p>{term ?? 'Presensi, KRS, dan nilai dari SIAKAD'}</p>
       {(working || stopped) && <p role="status" className={'sync-status' + (stopped ? ' warn' : '')}>
         {stopped ? <CircleAlert size={15} aria-hidden="true"/> : <Clock3 size={15} aria-hidden="true"/>}
         <span>{working ? 'Pembaruan sedang berjalan.' : 'Pembaruan terhenti. Coba perbarui lagi.'}</span>
@@ -91,5 +93,13 @@ export function Academics({ snapshot, disabled, retry, openSettings, refresh }: 
         </a>
       </section>
     </div>
+    <section className="grades" aria-labelledby="grades-heading">
+      <h2 id="grades-heading">Nilai dan IPK</h2>
+      {grades?.data && <GradeStats grades={grades.data}/>}
+      <ReadStatus result={grades} connected={connected} working={working}/>
+      <a className="academic-source" href={campus + 'akademik/index/gm/akademik'} target="_blank" rel="noreferrer">
+        Buka nilai di SIAKAD <ArrowUpRight size={15} aria-hidden="true"/>
+      </a>
+    </section>
   </div>;
 }

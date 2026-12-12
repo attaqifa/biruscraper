@@ -51,10 +51,10 @@ export async function runClaim(env: NodeJS.ProcessEnv, store: ReturnType<typeof 
           throw new Error('Lease lost');
         }
       },
-      async saveAcademics({ attendance, krs }) {
+      async saveAcademics({ attendance, krs, grades }) {
         let saved;
         try {
-          saved = await store.rpc<boolean>('save_academics', { ...lease, p_attendance: attendance, p_krs: krs });
+          saved = await store.rpc<boolean>('save_academics', { ...lease, p_attendance: attendance, p_krs: krs, p_grades: grades });
         } catch {
           academicsWriteFailed = true;
           return;

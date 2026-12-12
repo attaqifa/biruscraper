@@ -9,10 +9,11 @@ declare
   attendance jsonb := '{"term":"2026/2027 Ganjil","courses":[{"title":"Kelas UJI","unexcused":40,"excused":0,"sick":0}]}';
   krs jsonb := '{"term":"2026/2027 Ganjil","print_starts_on":"2026-08-10","print_ends_on":"2026-09-14"}';
   empty_attendance jsonb := '{"term":"2026/2027 Genap","courses":[]}';
+  grades jsonb := '{"official_ipk":null,"terms":[{"term":"2025/2026 Genap","official_ips":null,"courses":[{"code":"MK01","title":"Kelas UJI","credits":3,"letter":"B+","points":null}]}]}';
   saved jsonb;
 begin
   if has_schema_privilege('authenticated', 'birus_private', 'USAGE')
-    or has_function_privilege('authenticated', 'public.birus_save_academics(uuid,uuid,jsonb,jsonb)', 'EXECUTE') then
+    or has_function_privilege('authenticated', 'public.birus_save_academics(uuid,uuid,jsonb,jsonb,jsonb)', 'EXECUTE') then
     raise exception 'Academic data is exposed to browser roles';
   end if;
 
@@ -43,10 +44,26 @@ begin
     or saved->'krs'->>'checked_at' is null then
     raise exception 'Failed source erased previous snapshot or empty source was marked failed';
   end if;
-  if not public.birus_session_disconnect(web_a) or public.birus_save_academics(owner_a, lease_a, attendance, krs) then
+  if not public.birus_save_academics(owner_a, lease_a, attendance, krs, grades)
+    or public.birus_save_academics(owner_b, lease_a, attendance, krs, grades) then
+    raise exception 'Grade write failed or accepted another owner token';
+  end if;
+  if public.birus_session_snapshot(web_a)->'academics'->'grades'->'data' is distinct from grades
+    or public.birus_session_snapshot(web_b)->'academics'->'grades' is not null then
+    raise exception 'Grades are missing or visible to another owner';
+  end if;
+  -- A worker that cannot read grades (or predates them) keeps the last grades and marks them failed.
+  if not public.birus_save_academics(owner_a, lease_a, attendance, krs) then
+    raise exception 'Four-argument academic save failed';
+  end if;
+  saved := public.birus_session_snapshot(web_a)->'academics'->'grades';
+  if saved->'data' is distinct from grades or saved->>'failed' is distinct from 'true' then
+    raise exception 'Failed grade read erased previous grades';
+  end if;
+  if not public.birus_session_disconnect(web_a) or public.birus_save_academics(owner_a, lease_a, attendance, krs, grades) then
     raise exception 'A revoked lease changed academic data';
   end if;
   reset role;
 end $$;
 
-select 'Academic data is owner-only and retains each source on partial scans' as result;
+select 'Academic data and grades are owner-only and retain each source on partial scans' as result;

@@ -208,7 +208,7 @@ export async function scanSemester(config: { nim: string; password: string }, tr
       signal.throwIfAborted();
       await saveSchedule?.(schedule);
       if (saveAcademics) {
-        stage = 'presensi dan KRS SIAKAD';
+        stage = 'presensi, KRS, dan nilai SIAKAD';
         const academic = await readAcademics(session, home, schedule?.term ?? null);
         signal.throwIfAborted();
         await saveAcademics(academic);
