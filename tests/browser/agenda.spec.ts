@@ -61,14 +61,14 @@ test('Akademik menampilkan durasi presensi, periode cetak, dan data terakhir', a
   await expect(menu.getByRole('link', { name: 'Akademik' })).toHaveAttribute('aria-current', 'page');
   const attendance = page.getByRole('region', { name: 'Presensi' });
   const krs = page.getByRole('region', { name: 'Kartu Rencana Studi' });
-  await expect(attendance.getByRole('row', { name: /Basis Data/ })).toContainText('50 mnt');
-  await expect(attendance.getByRole('row', { name: /Total/ })).toContainText('1 jam 20 mnt');
+  await expect(attendance.getByRole('row', { name: /Basis Data/ })).toContainText('1 JP');
+  await expect(attendance.getByRole('row', { name: /Total/ })).toContainText('1,6 JP');
   await expect(attendance.getByRole('link', { name: 'Buka presensi di SIAKAD' })).toHaveAttribute('href',
     'https://siakad.polinema.ac.id/mahasiswa/presensi/index/gm/akademik');
   await expect(krs.getByText('Periode cetak')).toBeVisible();
   await expect(krs.getByText('Sudah berakhir')).toBeVisible();
   // The active term's alpa is paid back next semester, so its kompen is twice the alpa.
-  await expect(attendance.getByRole('row', { name: /Basis Data/ })).toContainText('1 jam 40 mnt');
+  await expect(attendance.getByRole('row', { name: /Basis Data/ })).toContainText('2 JP');
   await expect(attendance.getByRole('combobox')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   expect(await menu.evaluate(nav => nav.getBoundingClientRect().right <= document.documentElement.clientWidth - 10)).toBeTruthy();
@@ -84,44 +84,58 @@ test('Akademik menampilkan durasi presensi, periode cetak, dan data terakhir', a
   await expect(attendance.getByText('Basis Data')).toHaveCount(0);
 });
 
-test('Presensi memilih semester dan mencentang kompen dari alpa semester lalu', async ({ page }, info) => {
+test('Presensi memilih semester dan menghitung kompen yang berlipat tiap semester belum lunas', async ({ page }, info) => {
   const now = '2026-11-30T01:00:00Z';
   await page.clock.setFixedTime(new Date(now));
+  const oldest = { term: '2025/2026 Ganjil', courses: [{ title: 'Algoritma', unexcused: 50, excused: 0, sick: 0 }] };
   const older = { term: '2025/2026 Genap', courses: [
     { title: 'Basis Data', unexcused: 100, excused: 0, sick: 0 },
     { title: 'Jaringan Komputer', unexcused: 50, excused: 50, sick: 0 },
     { title: 'Matematika Diskrit', unexcused: 0, excused: 0, sick: 100 },
   ] };
-  const current = { term: '2026/2027 Ganjil', courses: [{ title: 'Pemrograman Web', unexcused: 0, excused: 45, sick: 0 }] };
+  const current = { term: '2026/2027 Ganjil', courses: [{ title: 'Pemrograman Web', unexcused: 50, excused: 75, sick: 0 }] };
   const data: Snapshot = {
     account: { connection: 'connected', sync: 'complete', last_attempt_at: now, last_complete_at: now },
     courses: [], assignments: [], compensation: [],
-    academics: { attendance: { data: { ...current, terms: [older, current] }, checked_at: now, failed: false } },
+    academics: { attendance: { data: { ...current, terms: [oldest, older, current] }, checked_at: now, failed: false } },
   };
   const sent: unknown[] = [];
   await page.route('**/api/member', route => {
     if (route.request().method() === 'GET') return route.fulfill({ json: data });
     const input = route.request().postDataJSON();
     sent.push(input);
-    data.compensation = input.done ? [{ term: input.term, title: input.title, done_at: now }] : [];
+    data.compensation = input.done ? [{ term: input.term, title: input.title, done_at: now, paid_term: current.term }] : [];
     return route.fulfill({ status: 204 });
   });
   await page.goto('/?view=akademik');
   const attendance = page.getByRole('region', { name: 'Presensi' });
+  const owed = attendance.getByRole('status', { name: 'Kompen semester ini' });
   const picker = attendance.getByRole('combobox', { name: 'Semester' });
   await expect(picker).toHaveValue('2026/2027 Ganjil');
-  await expect(attendance.getByRole('status')).toContainText('Sisa kompen semester ini: 5 jam');
-  await expect(attendance.getByRole('row', { name: /Pemrograman Web/ })).toContainText('45 mnt');
+  // 1 JP × 4 (one semester late) + (2 + 1) JP × 2; one JP is 50 minutes.
+  await expect(owed).toContainText('Kompen yang harus dibayar semester ini: 10 JP');
+  await expect(owed).toContainText('Dari alpa 2025/2026 Ganjil: 4 JP (×4, telat 1 semester)');
+  await expect(owed).toContainText('berlipat jadi 20 JP');
+  await expect(attendance.getByRole('columnheader', { name: 'Kompen nanti' })).toBeVisible();
+  await expect(attendance.getByRole('row', { name: /Pemrograman Web/ })).toContainText('2 JP×2 semester depan');
+  await expect(attendance.getByRole('checkbox')).toHaveCount(0);
 
-  await attendance.getByRole('button', { name: 'Lihat dan centang 2025/2026 Genap' }).click();
+  await owed.getByRole('button', { name: 'Buka 2025/2026 Ganjil' }).click();
+  await expect(picker).toHaveValue('2025/2026 Ganjil');
+  await expect(attendance.getByRole('row', { name: /Algoritma/ })).toContainText('4 JP×4');
+
+  await owed.getByRole('button', { name: 'Buka 2025/2026 Genap' }).click();
   await expect(picker).toHaveValue('2025/2026 Genap');
-  await expect(attendance.getByRole('row', { name: /Basis Data/ })).toContainText('3 jam 20 mnt');
+  await expect(attendance.getByRole('row', { name: /Basis Data/ })).toContainText('4 JP');
   await expect(attendance.getByRole('row', { name: /Matematika Diskrit/ }).getByRole('checkbox')).toHaveCount(0);
-  await attendance.getByRole('checkbox', { name: 'Kompen Basis Data selesai' }).check();
+  await attendance.getByRole('checkbox', { name: 'Kompen Basis Data lunas' }).check();
   expect(sent).toEqual([{ action: 'compensation', term: '2025/2026 Genap', title: 'Basis Data', done: true }]);
-  await expect(attendance.getByRole('checkbox', { name: 'Kompen Basis Data selesai' })).toBeChecked();
-  await expect(attendance.getByRole('status')).toContainText('Sisa kompen semester ini: 1 jam 40 mnt');
-  await expect(attendance.getByRole('row', { name: /Total/ })).toContainText('sisa dari 5 jam');
+  await expect(attendance.getByRole('checkbox', { name: 'Kompen Basis Data lunas' })).toBeChecked();
+  await expect(attendance.getByRole('row', { name: /Basis Data/ })).toContainText('Lunas ×2');
+  await expect(owed).toContainText('Kompen yang harus dibayar semester ini: 6 JP');
+  await expect(attendance.getByRole('row', { name: /Total/ })).toContainText('2 JPsisa dari 6 JP');
+  await attendance.getByText('Cara menghitung kompen').click();
+  await expect(attendance.getByText('berlipat 2× lagi', { exact: false })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await attendance.screenshot({ path: info.outputPath('attendance-compensation.png') });
 });

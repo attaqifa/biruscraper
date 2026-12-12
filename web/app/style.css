@@ -73,15 +73,23 @@ a.primary{display:inline-flex;vertical-align:middle;border:1px solid var(--fill)
 .attendance-head h2{margin:0}
 .attendance-term{display:grid;gap:4px;font-size:.84rem;font-weight:620;color:var(--muted);min-width:min(100%,250px)}
 .attendance-term select{min-height:44px;padding:.5rem .7rem;border:1px solid var(--field-line);border-radius:var(--radius);background:var(--surface);color:var(--ink)}
-.compensation-due{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 16px;padding:12px 14px;margin:0 0 16px;border-radius:var(--radius);background:var(--note-bg);color:var(--note-ink);font-size:.9rem}
+.compensation-due{display:grid;gap:6px;padding:14px 16px;margin:0 0 12px;border-radius:var(--radius);background:var(--note-bg);color:var(--note-ink);font-size:.9rem}
 .compensation-due.done{background:var(--ok-bg);color:var(--ok-ink)}.compensation-due p{margin:0}
+.compensation-due-total{font-size:1rem}.compensation-due-total svg{vertical-align:-3px;margin-right:4px}
+.compensation-due ul{list-style:none;margin:0;padding:0;display:grid}
+.compensation-due li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 14px;min-height:44px;border-top:1px solid rgba(100,65,21,.18)}
+.compensation-warning{font-weight:560}
+.compensation-rule{margin:0 0 14px;font-size:.88rem;color:var(--muted)}
+.compensation-rule summary{min-height:44px;display:flex;align-items:center;font-weight:650;color:var(--ink)}
+.compensation-rule ol{margin:0 0 8px;padding-left:1.3em;display:grid;gap:4px}.compensation-rule p{margin:0}
 .link-button{border:0;background:none;padding:0;min-height:44px;color:inherit;font-weight:680;text-decoration:underline;text-underline-offset:3px}
 .link-button:hover{background:none}
 .compensation-cell label{display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;justify-content:flex-end}
 .compensation-cell input{width:20px;height:20px;margin:0;flex:none}
 .compensation-cell span{display:grid;justify-items:end}
-.compensation-cell small{display:inline-flex;align-items:center;gap:3px;font-size:.76rem;font-weight:600;color:var(--ok-ink)}
-.attendance-table tfoot .compensation-cell small{display:block;color:var(--muted);font-weight:500}
+.compensation-cell small{white-space:nowrap;display:inline-flex;align-items:center;gap:3px;font-size:.76rem;font-weight:600;color:var(--muted)}
+.compensation-cell small.ok{color:var(--ok-ink)}.compensation-cell small.late{color:var(--danger)}
+.attendance-table tfoot .compensation-cell small{display:block;white-space:normal;color:var(--muted);font-weight:500}
 .attendance-table tr.paid .compensation-cell span{color:var(--muted)}
 .compensation-cell .none{color:var(--dim)}
 .grades{margin-top:clamp(30px,5vw,52px);padding-top:26px;border-top:1px solid var(--line);min-width:0;overflow-wrap:anywhere}
@@ -396,3 +404,4 @@ p { text-wrap:pretty }
   .theme-choice { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) }
   .theme-choice label { flex-direction:column; justify-content:center; gap:4px; min-height:58px; padding:6px 4px; font-size:.84rem; text-align:center }
 }
+.attendance-table thead th{white-space:nowrap}

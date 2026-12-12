@@ -1,29 +1,49 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { compensation, compensationDue } from '../src/compensation.ts';
+import { compensation, compensationFactor, compensationOwed } from '../src/compensation.ts';
 
-const previous = { term: '2025/2026 Genap', courses: [
-  { title: 'Basis Data', unexcused: 100, excused: 0, sick: 50 },
-  { title: 'Jaringan Komputer', unexcused: 50, excused: 0, sick: 0 },
-  { title: 'Matematika', unexcused: 0, excused: 100, sick: 0 },
-] };
+const course = (title: string, unexcused: number) => ({ title, unexcused, excused: 0, sick: 0 });
+const terms = [
+  { term: '2025/2026 Ganjil', courses: [course('Algoritma', 30)] },
+  { term: '2025/2026 Genap', courses: [course('Basis Data', 50), course('Jaringan Komputer', 60), course('Matematika', 0)] },
+  { term: '2026/2027 Ganjil', courses: [course('Pemrograman Web', 20)] },
+];
 
-test('alpa semester lalu dilipatgandakan menjadi kompen', () => {
-  assert.equal(compensationDue(0), 0);
-  assert.equal(compensationDue(50), 100);
-  assert.equal(compensationDue(120), 240);
+test('kompen 2× di semester berikutnya dan berlipat 2× lagi tiap semester belum lunas', () => {
+  assert.equal(compensationFactor(0), 2);
+  assert.equal(compensationFactor(1), 2);
+  assert.equal(compensationFactor(2), 4);
+  assert.equal(compensationFactor(3), 8);
+  // Alpa two semesters ago, still unpaid: 30 × 4.
+  assert.deepEqual(compensation(terms, 0, [])?.items, [
+    { title: 'Algoritma', unexcused: 30, factor: 4, due: 120, done_at: null, paid_term: null },
+  ]);
+  assert.equal(compensation(terms, 0, [])?.late, 1);
+  // The active semester only forecasts next semester's 2×.
+  assert.deepEqual(compensation(terms, 2, []), { term: '2026/2027 Ganjil', upcoming: true, late: 0, due: 40, remaining: 40,
+    items: [{ title: 'Pemrograman Web', unexcused: 20, factor: 2, due: 40, done_at: null, paid_term: null }] });
 });
 
-test('checklist kompen hanya memuat mata kuliah dengan alpa dan menghitung sisa', () => {
-  const list = compensation(previous, [
-    { term: '2025/2026 Genap', title: 'Basis Data', done_at: '2026-10-01T03:00:00Z' },
-    // A tick from another term never counts for this list.
-    { term: '2024/2025 Genap', title: 'Jaringan Komputer', done_at: '2025-10-01T03:00:00Z' },
+test('kompen lunas memakai harga semester saat dilunasi', () => {
+  const list = compensation(terms, 0, [
+    { term: '2025/2026 Ganjil', title: 'Algoritma', done_at: '2026-03-01T03:00:00Z', paid_term: '2025/2026 Genap' },
   ]);
-  assert.deepEqual(list, { term: '2025/2026 Genap', due: 300, remaining: 100, items: [
-    { title: 'Basis Data', unexcused: 100, due: 200, done_at: '2026-10-01T03:00:00Z' },
-    { title: 'Jaringan Komputer', unexcused: 50, due: 100, done_at: null },
-  ] });
-  assert.equal(compensation(null, []), null);
-  assert.deepEqual(compensation({ term: 'X', courses: [] }, []), { term: 'X', items: [], due: 0, remaining: 0 });
+  assert.deepEqual(list?.items[0], { title: 'Algoritma', unexcused: 30, factor: 2, due: 60,
+    done_at: '2026-03-01T03:00:00Z', paid_term: '2025/2026 Genap' });
+  assert.equal(list?.remaining, 0);
+  // A tick from before paid_term existed counts as paid in the next semester.
+  const legacy = compensation(terms, 1, [{ term: '2025/2026 Genap', title: 'Basis Data', done_at: '2026-10-01T03:00:00Z' }]);
+  assert.deepEqual(legacy?.items.map(item => [item.title, item.factor, item.paid_term]),
+    [['Basis Data', 2, '2026/2027 Ganjil'], ['Jaringan Komputer', 2, null]]);
+  assert.equal(legacy?.remaining, 120);
+  // Another term's tick never counts.
+  assert.equal(compensation(terms, 1, [{ term: '2024/2025 Genap', title: 'Basis Data', done_at: 'x' }])?.remaining, 220);
+  assert.equal(compensation(terms, 9, []), null);
+});
+
+test('total kompen semester ini menjumlahkan semua semester lama yang belum lunas', () => {
+  const owed = compensationOwed(terms, [{ term: '2025/2026 Genap', title: 'Basis Data', done_at: 'x', paid_term: '2026/2027 Ganjil' }]);
+  assert.deepEqual(owed.lists.map(list => [list.term, list.remaining]), [['2025/2026 Ganjil', 120], ['2025/2026 Genap', 120]]);
+  assert.deepEqual([owed.remaining, owed.due, owed.next], [240, 340, 480]);
+  assert.deepEqual(compensationOwed([terms[2]], []), { lists: [], remaining: 0, due: 0, next: 0 });
 });
