@@ -1,33 +1,10 @@
 import { ArrowUpRight, CircleAlert, Clock3, RefreshCw } from 'lucide-react';
-import type { CourseAttendance } from '../../src/academics.ts';
-import { courseTones, stamp, wibDate, type AcademicSnapshot, type CourseTones, type Snapshot } from './model';
-import { CourseDot } from './course-dot';
+import { courseTones, stamp, wibDate, type AcademicSnapshot, type Snapshot } from './model';
 import { GradeStats } from './grades';
-import { CompensationChecklist } from './compensation';
+import { AttendanceSection } from './attendance';
 
-const columns = [['unexcused', 'Alpa'], ['excused', 'Izin'], ['sick', 'Sakit']] as const;
 const date = new Intl.DateTimeFormat('id-ID', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
-// Plain words instead of HH:MM, which read like clock times: 50 mnt, 2 jam, 1 jam 20 mnt.
-const duration = (minutes: number) => {
-  const hours = Math.floor(minutes / 60), rest = minutes % 60;
-  // A no-break space keeps each number with its unit when a narrow column wraps.
-  return !minutes ? '0' : [hours && hours + '\u00a0jam', rest && rest + '\u00a0mnt'].filter(Boolean).join(' ');
-};
 const campus = 'https://siakad.polinema.ac.id/mahasiswa/';
-
-function AttendanceTable({ courses, tones }: { courses: CourseAttendance[]; tones: CourseTones }) {
-  return <table className="attendance-table">
-    <caption>Total waktu alpa, izin, dan sakit per mata kuliah menurut catatan presensi SIAKAD.</caption>
-    <thead><tr><th scope="col">Mata kuliah</th>{columns.map(([key, label]) => <th key={key} scope="col">{label}</th>)}</tr></thead>
-    <tbody>{courses.map(course => <tr key={course.title}>
-      <th scope="row"><CourseDot tone={tones.title(course.title)}/>{course.title}</th>
-      {columns.map(([key]) => <td key={key}>{duration(course[key])}</td>)}
-    </tr>)}</tbody>
-    <tfoot><tr><th scope="row">Total</th>
-      {columns.map(([key]) => <td key={key}>{duration(courses.reduce((sum, course) => sum + course[key], 0))}</td>)}
-    </tr></tfoot>
-  </table>;
-}
 
 function ReadStatus({ result, connected, working }: {
   result?: AcademicSnapshot<unknown>; connected: boolean; working: boolean;
@@ -70,18 +47,9 @@ export function Academics({ snapshot, disabled, busy, retry, openSettings, refre
       </p>}
     </div>
     <div className="academics-grid">
-      <section className="attendance" aria-labelledby="attendance-heading">
-        <h2 id="attendance-heading">Presensi</h2>
-        {attendance?.data && <>
-          {attendance.data.term !== term && <p>{attendance.data.term}</p>}
-          {attendance.data.courses.length ? <AttendanceTable courses={attendance.data.courses} tones={courseTones(snapshot.courses)}/>
-            : <p>Belum ada catatan alpa, izin, atau sakit pada semester ini.</p>}
-        </>}
-        <ReadStatus result={attendance} connected={connected} working={working}/>
-        <a className="academic-source" href={campus + 'presensi/index/gm/akademik'} target="_blank" rel="noreferrer">
-          Buka presensi di SIAKAD <ArrowUpRight size={15} aria-hidden="true"/>
-        </a>
-      </section>
+      <AttendanceSection attendance={attendance?.data} checks={snapshot.compensation ?? []} tones={courseTones(snapshot.courses)}
+        busy={busy} toggle={toggleCompensation} source={campus + 'presensi/index/gm/akademik'}
+        status={<ReadStatus result={attendance} connected={connected} working={working}/>}/>
       <section className="academic-krs" aria-labelledby="krs-heading">
         <h2 id="krs-heading">Kartu Rencana Studi</h2>
         {krs?.data?.term && krs.data.term !== term && <p>{krs.data.term}</p>}
@@ -95,8 +63,6 @@ export function Academics({ snapshot, disabled, busy, retry, openSettings, refre
         </a>
       </section>
     </div>
-    <CompensationChecklist previous={attendance?.data?.previous} checks={snapshot.compensation ?? []}
-      tones={courseTones(snapshot.courses)} duration={duration} busy={busy} toggle={toggleCompensation}/>
     <section className="grades" aria-labelledby="grades-heading">
       <h2 id="grades-heading">Nilai dan IPK</h2>
       {grades?.data && <GradeStats grades={grades.data}/>}

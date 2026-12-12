@@ -67,6 +67,9 @@ test('Akademik menampilkan durasi presensi, periode cetak, dan data terakhir', a
     'https://siakad.polinema.ac.id/mahasiswa/presensi/index/gm/akademik');
   await expect(krs.getByText('Periode cetak')).toBeVisible();
   await expect(krs.getByText('Sudah berakhir')).toBeVisible();
+  // The active term's alpa is paid back next semester, so its kompen is twice the alpa.
+  await expect(attendance.getByRole('row', { name: /Basis Data/ })).toContainText('1 jam 40 mnt');
+  await expect(attendance.getByRole('combobox')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   expect(await menu.evaluate(nav => nav.getBoundingClientRect().right <= document.documentElement.clientWidth - 10)).toBeTruthy();
   await page.screenshot({ path: info.outputPath('academics.png'), fullPage: true });
@@ -79,6 +82,48 @@ test('Akademik menampilkan durasi presensi, periode cetak, dan data terakhir', a
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(attendance.getByText('Belum ada catatan alpa, izin, atau sakit pada semester ini.')).toBeVisible();
   await expect(attendance.getByText('Basis Data')).toHaveCount(0);
+});
+
+test('Presensi memilih semester dan mencentang kompen dari alpa semester lalu', async ({ page }, info) => {
+  const now = '2026-11-30T01:00:00Z';
+  await page.clock.setFixedTime(new Date(now));
+  const older = { term: '2025/2026 Genap', courses: [
+    { title: 'Basis Data', unexcused: 100, excused: 0, sick: 0 },
+    { title: 'Jaringan Komputer', unexcused: 50, excused: 50, sick: 0 },
+    { title: 'Matematika Diskrit', unexcused: 0, excused: 0, sick: 100 },
+  ] };
+  const current = { term: '2026/2027 Ganjil', courses: [{ title: 'Pemrograman Web', unexcused: 0, excused: 45, sick: 0 }] };
+  const data: Snapshot = {
+    account: { connection: 'connected', sync: 'complete', last_attempt_at: now, last_complete_at: now },
+    courses: [], assignments: [], compensation: [],
+    academics: { attendance: { data: { ...current, terms: [older, current] }, checked_at: now, failed: false } },
+  };
+  const sent: unknown[] = [];
+  await page.route('**/api/member', route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: data });
+    const input = route.request().postDataJSON();
+    sent.push(input);
+    data.compensation = input.done ? [{ term: input.term, title: input.title, done_at: now }] : [];
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto('/?view=akademik');
+  const attendance = page.getByRole('region', { name: 'Presensi' });
+  const picker = attendance.getByRole('combobox', { name: 'Semester' });
+  await expect(picker).toHaveValue('2026/2027 Ganjil');
+  await expect(attendance.getByRole('status')).toContainText('Sisa kompen semester ini: 5 jam');
+  await expect(attendance.getByRole('row', { name: /Pemrograman Web/ })).toContainText('45 mnt');
+
+  await attendance.getByRole('button', { name: 'Lihat dan centang 2025/2026 Genap' }).click();
+  await expect(picker).toHaveValue('2025/2026 Genap');
+  await expect(attendance.getByRole('row', { name: /Basis Data/ })).toContainText('3 jam 20 mnt');
+  await expect(attendance.getByRole('row', { name: /Matematika Diskrit/ }).getByRole('checkbox')).toHaveCount(0);
+  await attendance.getByRole('checkbox', { name: 'Kompen Basis Data selesai' }).check();
+  expect(sent).toEqual([{ action: 'compensation', term: '2025/2026 Genap', title: 'Basis Data', done: true }]);
+  await expect(attendance.getByRole('checkbox', { name: 'Kompen Basis Data selesai' })).toBeChecked();
+  await expect(attendance.getByRole('status')).toContainText('Sisa kompen semester ini: 1 jam 40 mnt');
+  await expect(attendance.getByRole('row', { name: /Total/ })).toContainText('sisa dari 5 jam');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await attendance.screenshot({ path: info.outputPath('attendance-compensation.png') });
 });
 
 test('kalender akademik memakai tanggal resmi dan menyertakan kedua semester', async ({ page }, info) => {
