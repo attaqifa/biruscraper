@@ -1,16 +1,16 @@
 import { useId, useState, type ReactNode } from 'react';
 import { ArrowUpRight, Check } from 'lucide-react';
 import { attendanceTerms, type Attendance } from '../../src/academics.ts';
-import { COMPENSATION_FACTOR, compensation, type CompensationCheck } from '../../src/compensation.ts';
+import { compensation, compensationOwed, type CompensationCheck } from '../../src/compensation.ts';
 import { CourseDot } from './course-dot';
 import { stamp, type CourseTones } from './model';
 
-// Plain words instead of HH:MM, which read like clock times: 50 mnt, 2 jam, 1 jam 20 mnt.
-export const duration = (minutes: number) => {
-  const hours = Math.floor(minutes / 60), rest = minutes % 60;
-  // A no-break space keeps each number with its unit when a narrow column wraps.
-  return !minutes ? '0' : [hours && hours + ' jam', rest && rest + ' mnt'].filter(Boolean).join(' ');
-};
+// Campus counts absence and kompen in jam pelajaran (JP), not clock hours. SIAKAD stores minutes as H:MM, and one
+// JP is a 50-minute slot of the class schedule (07.00–07.50), so 1:40 in SIAKAD is 2 JP.
+export const LESSON_MINUTES = 50;
+const number = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
+// A no-break space keeps the number with its unit when a narrow column wraps.
+export const lessons = (minutes: number) => !minutes ? '0' : number.format(minutes / LESSON_MINUTES) + '\u00a0JP';
 const columns = [['unexcused', 'Alpa'], ['excused', 'Izin'], ['sick', 'Sakit']] as const;
 
 export function AttendanceSection({ attendance, checks, tones, busy, toggle, status, source }: {
@@ -31,11 +31,8 @@ export function AttendanceSection({ attendance, checks, tones, busy, toggle, sta
   };
   // A new sync can change the list; fall back to the active semester when the picked one is gone.
   const shown = terms.find(term => term.term === picked) ?? terms[terms.length - 1] ?? null;
-
-  const owedNow = terms.length > 1 ? compensation(terms[terms.length - 2], checks) : null;
-  const list = shown && compensation(shown, checks);
-  const shownIndex = shown ? terms.indexOf(shown) : -1;
-  const paidIn = shownIndex >= 0 && shownIndex < terms.length - 1 ? terms[shownIndex + 1].term : 'semester berikutnya';
+  const list = shown && compensation(terms, terms.indexOf(shown), checks);
+  const owed = compensationOwed(terms, checks);
   const choose = (term: string) => { setPicked(term); document.getElementById(id + 'term')?.focus(); };
 
   return <section className="attendance" aria-labelledby="attendance-heading">
@@ -43,48 +40,71 @@ export function AttendanceSection({ attendance, checks, tones, busy, toggle, sta
       <h2 id="attendance-heading">Presensi</h2>
       {terms.length > 1 && <label className="attendance-term" htmlFor={id + 'term'}>Semester
         <select id={id + 'term'} value={shown?.term} onChange={event => setPicked(event.target.value)}>
-          {[...terms].reverse().map(term => {
-            const left = compensation(term, checks)?.remaining;
-            return <option key={term.term} value={term.term}>
-              {term.term}{term.term === active ? ' (aktif)' : ''}{left ? ' · kompen belum selesai' : ''}
-            </option>;
-          })}
+          {terms.map((term, index) => ({ term, list: compensation(terms, index, checks)! })).reverse().map(({ term, list }) =>
+            <option key={term.term} value={term.term}>
+              {term.term}{list.upcoming ? ' (aktif)' : list.remaining ? ' · kompen belum lunas' : ''}
+            </option>)}
         </select>
       </label>}
     </div>
 
-    {owedNow && owedNow.due > 0 && <div className={'compensation-due' + (owedNow.remaining ? '' : ' done')} role="status">
-      <p><strong>{owedNow.remaining ? `Sisa kompen semester ini: ${duration(owedNow.remaining)}` : 'Kompen semester ini sudah selesai.'}</strong>
-        {' '}Dari alpa {owedNow.term}, total {duration(owedNow.due)}.</p>
-      {shown?.term !== owedNow.term && <button type="button" className="link-button" onClick={() => choose(owedNow.term)}>
-        Lihat dan centang {owedNow.term}</button>}
+    {owed.due > 0 && <div className={'compensation-due' + (owed.remaining ? '' : ' done')} role="status" aria-label="Kompen semester ini">
+      <p className="compensation-due-total">{owed.remaining
+        ? <>Kompen yang harus dibayar semester ini: <strong>{lessons(owed.remaining)}</strong></>
+        : <><Check size={16} aria-hidden="true"/> Semua kompen sudah lunas.</>}</p>
+      {owed.remaining > 0 && <>
+        <ul>{owed.lists.filter(list => list.remaining).map(list => <li key={list.term}>
+          <span>Dari alpa {list.term}: <strong>{lessons(list.remaining)}</strong>
+            {list.late ? ` (×${2 ** (list.late + 1)}, telat ${list.late} semester)` : ' (×2)'}</span>
+          {shown?.term !== list.term && <button type="button" className="link-button" onClick={() => choose(list.term)}>
+            Buka {list.term}</button>}
+        </li>)}</ul>
+        <p className="compensation-warning">Kalau belum lunas sampai semester depan, sisa ini berlipat jadi <strong>{lessons(owed.next)}</strong>.</p>
+      </>}
     </div>}
 
-    {shown && list && (shown.courses.length ? <>
-      <table className="attendance-table">
-        <caption>Alpa, izin, dan sakit pada {shown.term} menurut SIAKAD. Setiap alpa dibayar {COMPENSATION_FACTOR}× sebagai
-          kompen di {paidIn}. Centang kompen yang sudah selesai, karena SIAKAD tidak selalu menghapus alpa setelah kompen.</caption>
-        <thead><tr><th scope="col">Mata kuliah</th>{columns.map(([key, label]) => <th key={key} scope="col">{label}</th>)}
-          <th scope="col">Kompen</th></tr></thead>
-        <tbody>{shown.courses.map(course => {
-          const item = list.items.find(item => item.title === course.title);
-          return <tr key={course.title} className={item?.done_at ? 'paid' : undefined}>
-            <th scope="row"><CourseDot tone={tones.title(course.title)}/>{course.title}</th>
-            {columns.map(([key]) => <td key={key}>{duration(course[key])}</td>)}
-            <td className="compensation-cell">{item ? <label title={item.done_at ? 'Selesai ' + stamp(item.done_at) : undefined}>
-              <input type="checkbox" checked={pending[list.term + '\n' + item.title] ?? !!item.done_at} disabled={busy}
-                aria-label={`Kompen ${course.title} selesai`} onChange={event => void mark(list.term, item.title, event.target.checked)}/>
-              <span>{duration(item.due)}{item.done_at && <small><Check size={13} aria-hidden="true"/>Selesai</small>}</span>
-            </label> : <span className="none">—</span>}</td>
-          </tr>;
-        })}</tbody>
-        <tfoot><tr><th scope="row">Total</th>
-          {columns.map(([key]) => <td key={key}>{duration(shown.courses.reduce((sum, course) => sum + course[key], 0))}</td>)}
-          <td className="compensation-cell">{list.due ? list.remaining ? <>{duration(list.remaining)}<small>sisa dari {duration(list.due)}</small></>
-            : <>{duration(list.due)}<small><Check size={13} aria-hidden="true"/>Selesai</small></> : '0'}</td>
-        </tr></tfoot>
-      </table>
-    </> : <p>Belum ada catatan alpa, izin, atau sakit pada semester ini.</p>)}
+    <details className="compensation-rule">
+      <summary>Cara menghitung kompen</summary>
+      <ol>
+        <li>Alpa di satu semester dibayar <strong>2×</strong> sebagai kompen di semester berikutnya.</li>
+        <li>Setiap semester kompen belum lunas, jumlahnya <strong>berlipat 2× lagi</strong> (×4, ×8, …).</li>
+        <li>Centang mata kuliah yang kompennya sudah lunas. Jumlahnya berhenti berlipat. Centang ini perlu karena SIAKAD
+          tidak selalu menghapus alpa setelah kompen.</li>
+      </ol>
+      <p>Contoh: alpa 2 JP → kompen 4 JP di semester berikutnya → 8 JP kalau belum lunas → 16 JP.</p>
+      <p>Satuannya jam pelajaran (JP): 1 JP = {LESSON_MINUTES} menit sesuai jadwal kuliah.</p>
+    </details>
+
+    {shown && list && (shown.courses.length ? <table className="attendance-table">
+      <caption>{list.upcoming ? 'Semester aktif. Alpa di semester ini menjadi kompen 2× di semester depan.'
+        : list.late ? `Kompen dari alpa ${shown.term} yang belum lunas sudah berlipat ${list.late}× sampai ${active}.`
+        : `Kompen dari alpa ${shown.term} dibayar 2× di ${active}. Centang yang sudah lunas.`}</caption>
+      <thead><tr><th scope="col">Mata kuliah</th>{columns.map(([key, label]) => <th key={key} scope="col">{label}</th>)}
+        <th scope="col">{list.upcoming ? 'Kompen nanti' : 'Kompen'}</th></tr></thead>
+      <tbody>{shown.courses.map(course => {
+        const item = list.items.find(item => item.title === course.title);
+        const paid = !!item && (pending[list.term + '\n' + item.title] ?? !!item.done_at);
+        return <tr key={course.title} className={paid ? 'paid' : undefined}>
+          <th scope="row"><CourseDot tone={tones.title(course.title)}/>{course.title}</th>
+          {columns.map(([key]) => <td key={key}>{lessons(course[key])}</td>)}
+          <td className="compensation-cell">{!item ? <span className="none">—</span>
+            : list.upcoming ? <span>{lessons(item.due)}<small>×2 semester depan</small></span>
+            : <label title={item.done_at ? 'Dicentang ' + stamp(item.done_at) : undefined}>
+              <input type="checkbox" checked={paid} disabled={busy} aria-label={`Kompen ${course.title} lunas`}
+                onChange={event => void mark(list.term, item.title, event.target.checked)}/>
+              <span>{lessons(item.due)}{item.done_at
+                ? <small className="ok"><Check size={13} aria-hidden="true"/>Lunas ×{item.factor}</small>
+                : <small className={item.factor > 2 ? 'late' : undefined}>×{item.factor}</small>}</span>
+            </label>}</td>
+        </tr>;
+      })}</tbody>
+      <tfoot><tr><th scope="row">Total</th>
+        {columns.map(([key]) => <td key={key}>{lessons(shown.courses.reduce((sum, course) => sum + course[key], 0))}</td>)}
+        <td className="compensation-cell">{!list.due ? '0' : list.upcoming ? <>{lessons(list.due)}<small>nanti</small></>
+          : list.remaining ? <>{lessons(list.remaining)}<small>sisa dari {lessons(list.due)}</small></>
+          : <>{lessons(list.due)}<small className="ok"><Check size={13} aria-hidden="true"/>Lunas</small></>}</td>
+      </tr></tfoot>
+    </table> : <p>Belum ada catatan alpa, izin, atau sakit pada semester ini.</p>)}
     {status}
     <a className="academic-source" href={source} target="_blank" rel="noreferrer">
       Buka presensi di SIAKAD <ArrowUpRight size={15} aria-hidden="true"/>

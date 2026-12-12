@@ -1,26 +1,43 @@
 import type { TermAttendance } from './academics.ts';
 
-// One ticked course, as the owner's snapshot returns it.
-export type CompensationCheck = { term: string; title: string; done_at: string };
-export type CompensationItem = { title: string; unexcused: number; due: number; done_at: string | null };
-export type Compensation = { term: string; items: CompensationItem[]; due: number; remaining: number };
+// One ticked course, as the owner's snapshot returns it. `paid_term` is the active semester when it was ticked;
+// ticks saved before it existed have none and count as paid in the semester right after the alpa.
+export type CompensationCheck = { term: string; title: string; done_at: string; paid_term?: string | null };
+export type CompensationItem = {
+  title: string; unexcused: number; factor: number; due: number; done_at: string | null; paid_term: string | null;
+};
+// `upcoming` is the active semester: its alpa only becomes kompen next semester, so `due` is a forecast.
+// `late` counts the semesters an unpaid kompen has already doubled past the first 2×.
+export type Compensation = {
+  term: string; items: CompensationItem[]; due: number; remaining: number; upcoming: boolean; late: number;
+};
 
-// Every minute of alpa is paid back twice over in the next semester.
-export const COMPENSATION_FACTOR = 2;
+// Alpa is paid back 2× in the next semester, and every further semester it stays unpaid doubles it again.
+export const compensationFactor = (semesters: number) => 2 ** Math.max(1, semesters);
 
-// Minutes of kompen owed for `unexcused` minutes of alpa in the previous semester.
-export function compensationDue(unexcused: number): number {
-  return Math.max(0, unexcused) * COMPENSATION_FACTOR;
+// The kompen for the alpa of `terms[index]`, priced as of the active (last) semester. Terms are regular semesters,
+// oldest first, so an index difference is the number of semesters that passed.
+export function compensation(terms: TermAttendance[], index: number, checks: CompensationCheck[]): Compensation | null {
+  const term = terms[index];
+  if (!term) return null;
+  const elapsed = terms.length - 1 - index;
+  const done = new Map(checks.filter(check => check.term === term.term).map(check => [check.title, check]));
+  const items = term.courses.filter(course => course.unexcused > 0).map(course => {
+    const check = done.get(course.title);
+    const paidIndex = check?.paid_term ? terms.findIndex(t => t.term === check.paid_term) : -1;
+    // A paid kompen keeps the price of the semester it was paid in.
+    const factor = compensationFactor(check ? (paidIndex > index ? paidIndex - index : 1) : elapsed);
+    return { title: course.title, unexcused: course.unexcused, factor, due: course.unexcused * factor,
+      done_at: check?.done_at ?? null, paid_term: check ? check.paid_term ?? terms[index + 1]?.term ?? null : null };
+  });
+  const sum = (list: CompensationItem[]) => list.reduce((total, item) => total + item.due, 0);
+  return { term: term.term, items, due: sum(items), remaining: sum(items.filter(item => !item.done_at)),
+    upcoming: elapsed === 0, late: Math.max(0, elapsed - 1) };
 }
 
-// The checklist for this semester: one row per course with alpa last semester. A tick belongs to that
-// semester's term, so it never carries over to the next year's list for a course with the same title.
-export function compensation(previous: TermAttendance | null | undefined, checks: CompensationCheck[]): Compensation | null {
-  if (!previous) return null;
-  const done = new Map(checks.filter(check => check.term === previous.term).map(check => [check.title, check.done_at]));
-  const items = previous.courses.filter(course => course.unexcused > 0).map(course => ({
-    title: course.title, unexcused: course.unexcused, due: compensationDue(course.unexcused), done_at: done.get(course.title) ?? null,
-  }));
-  const due = items.reduce((sum, item) => sum + item.due, 0);
-  return { term: previous.term, items, due, remaining: items.reduce((sum, item) => sum + (item.done_at ? 0 : item.due), 0) };
+// Everything owed in the active semester: unpaid kompen from every earlier semester, at today's price.
+export function compensationOwed(terms: TermAttendance[], checks: CompensationCheck[]) {
+  const lists = terms.slice(0, -1).map((_, index) => compensation(terms, index, checks)!).filter(list => list.due > 0);
+  const remaining = lists.reduce((total, list) => total + list.remaining, 0);
+  return { lists, remaining, due: lists.reduce((total, list) => total + list.due, 0), next: remaining * 2 };
 }

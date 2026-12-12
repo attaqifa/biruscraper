@@ -72,6 +72,8 @@ begin
   end if;
   if jsonb_array_length(public.birus_session_snapshot(web_a)->'compensation') <> 1
     or public.birus_session_snapshot(web_a)->'compensation'->0->>'title' is distinct from 'Kelas UJI'
+    -- The paid semester is the owner's stored attendance term, which freezes the doubled kompen.
+    or public.birus_session_snapshot(web_a)->'compensation'->0->>'paid_term' is distinct from '2026/2027 Ganjil'
     or jsonb_array_length(public.birus_session_snapshot(web_b)->'compensation') <> 0 then
     raise exception 'Compensation tick is missing, duplicated, or visible to another owner';
   end if;
