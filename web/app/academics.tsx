@@ -3,6 +3,7 @@ import type { CourseAttendance } from '../../src/academics.ts';
 import { courseTones, stamp, wibDate, type AcademicSnapshot, type CourseTones, type Snapshot } from './model';
 import { CourseDot } from './course-dot';
 import { GradeStats } from './grades';
+import { CompensationChecklist } from './compensation';
 
 const columns = [['unexcused', 'Alpa'], ['excused', 'Izin'], ['sick', 'Sakit']] as const;
 const date = new Intl.DateTimeFormat('id-ID', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -39,8 +40,9 @@ function ReadStatus({ result, connected, working }: {
   return <p>{connected ? 'Perbarui untuk mengambil data dari SIAKAD.' : 'Aktifkan sinkronisasi untuk mengambil data.'}</p>;
 }
 
-export function Academics({ snapshot, disabled, retry, openSettings, refresh }: {
-  snapshot: Snapshot; disabled: boolean; retry: boolean; openSettings: () => void; refresh: () => void;
+export function Academics({ snapshot, disabled, busy, retry, openSettings, refresh, toggleCompensation }: {
+  snapshot: Snapshot; disabled: boolean; busy: boolean; retry: boolean; openSettings: () => void; refresh: () => void;
+  toggleCompensation: (term: string, title: string, done: boolean) => Promise<boolean>;
 }) {
   const attendance = snapshot.academics?.attendance;
   const krs = snapshot.academics?.krs;
@@ -93,6 +95,8 @@ export function Academics({ snapshot, disabled, retry, openSettings, refresh }: 
         </a>
       </section>
     </div>
+    <CompensationChecklist previous={attendance?.data?.previous} checks={snapshot.compensation ?? []}
+      tones={courseTones(snapshot.courses)} duration={duration} busy={busy} toggle={toggleCompensation}/>
     <section className="grades" aria-labelledby="grades-heading">
       <h2 id="grades-heading">Nilai dan IPK</h2>
       {grades?.data && <GradeStats grades={grades.data}/>}

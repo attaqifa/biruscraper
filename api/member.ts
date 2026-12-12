@@ -10,7 +10,9 @@ const inputs = {
   refresh: ['action'],
   disconnect: ['action'],
   logout: ['action'],
+  compensation: ['action', 'term', 'title', 'done'],
 };
+const filled = (value: unknown, max: number) => typeof value === 'string' && value.trim() !== '' && value.length <= max;
 
 const validAction = (action: unknown): action is keyof typeof inputs => typeof action === 'string' && Object.hasOwn(inputs, action);
 
@@ -45,6 +47,11 @@ export function memberApi(env: NodeJS.ProcessEnv, database: typeof fetch = fetch
       }
       if (action === 'disconnect') {
         return await store.rpc<boolean>('session_disconnect', { p_session_hash: hash }) ? reply(204) : reply(401);
+      }
+      if (action === 'compensation') {
+        if (!filled(input.term, 60) || !filled(input.title, 200) || typeof input.done !== 'boolean') return reply(400);
+        return await store.rpc<boolean>('compensation_check', { p_session_hash: hash, p_term: input.term,
+          p_title: input.title, p_done: input.done }) ? reply(204) : reply(409, { error: 'Checklist kompen tidak dapat disimpan.' });
       }
       if (action === 'refresh') {
         const result = await store.rpc<{ jobId: string | null } | null>('session_refresh', { p_session_hash: hash });

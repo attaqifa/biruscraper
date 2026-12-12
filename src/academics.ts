@@ -9,7 +9,9 @@ const ajax = '/first_load/yes';
 const absenceKinds = ['unexcused', 'excused', 'sick'] as const;
 type Absences = Record<typeof absenceKinds[number], number>;
 export type CourseAttendance = { title: string } & Absences;
-export type Attendance = { term: string; courses: CourseAttendance[] };
+// `previous` is the regular semester before `term`: its alpa decides this semester's compensation (kompen).
+export type TermAttendance = { term: string; courses: CourseAttendance[] };
+export type Attendance = TermAttendance & { previous?: TermAttendance | null };
 export type Krs = { term: string | null; print_starts_on: string; print_ends_on: string };
 export type AcademicRead = { attendance: Attendance | null; krs: Krs | null; grades: Grades | null };
 
@@ -21,7 +23,7 @@ function duration(text: string) {
   return match && Number(match[2]) < 60 ? Number(match[1]) * 60 + Number(match[2]) : null;
 }
 
-export function parseAttendance(page: Page, term: string): Attendance | null {
+export function parseAttendance(page: Page, term: string): TermAttendance | null {
   if (page.url.href !== SIAKAD + ATTENDANCE_DATA_PATH) return null;
   const $ = load(page.body);
   const table = $('table');
@@ -94,13 +96,22 @@ export async function readAcademics(session: CampusSession, home: Page, term: st
   }
   async function attendance() {
     if (!term) return null;
-    const signal = AbortSignal.timeout(9_000);
+    const signal = AbortSignal.timeout(12_000);
     const page = await menu('Presensi', attendancePath, signal);
     if (page.url.href !== SIAKAD + attendancePath + ajax) return null;
     const $ = load(page.body);
-    const options = $('select#idThnSem option[value]').toArray().filter(el => compact($(el).text()) === term);
-    const semester = options.length === 1 && $(options[0]).attr('value');
-    return semester ? parseAttendance(await session.readAttendance(semester, signal), term) : null;
+    const options = $('select#idThnSem option[value]').toArray().map(el => ({ value: $(el).attr('value') ?? '', label: compact($(el).text()) }))
+      .filter(option => /^20\d{2}[12]$/.test(option.value) && option.label);
+    const active = options.filter(option => option.label === term);
+    if (active.length !== 1) return null;
+    const current = parseAttendance(await session.readAttendance(active[0].value, signal), term);
+    if (!current) return null;
+    // Semester codes sort by year then 1 (ganjil) / 2 (genap), so the previous regular term is the largest code below.
+    const earlier = options.filter(option => option.value < active[0].value).sort((a, b) => b.value.localeCompare(a.value))[0];
+    if (!earlier) return { ...current, previous: null };
+    // An unreadable previous term fails the whole read so a stored compensation list is never replaced by nothing.
+    const previous = parseAttendance(await session.readAttendance(earlier.value, signal), earlier.label);
+    return previous ? { ...current, previous } : null;
   }
   async function krs() {
     return parseKrs(await menu('Kartu Rencana Studi (KRS)', krsPath, AbortSignal.timeout(6_000)), term);

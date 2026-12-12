@@ -60,10 +60,29 @@ begin
   if saved->'data' is distinct from grades or saved->>'failed' is distinct from 'true' then
     raise exception 'Failed grade read erased previous grades';
   end if;
+  -- The compensation checklist belongs to the session owner and survives the worker's academic saves.
+  if has_function_privilege('authenticated', 'public.birus_compensation_check(text,text,text,boolean)', 'EXECUTE') then
+    raise exception 'Compensation checklist is exposed to browser roles';
+  end if;
+  if public.birus_compensation_check(repeat('0', 64), '2025/2026 Genap', 'Kelas UJI', true)
+    or not public.birus_compensation_check(web_a, '2025/2026 Genap', 'Kelas UJI', true)
+    or not public.birus_compensation_check(web_a, '2025/2026 Genap', 'Kelas UJI', true)
+    or not public.birus_save_academics(owner_a, lease_a, attendance, krs, grades) then
+    raise exception 'Compensation tick failed or accepted an unknown session';
+  end if;
+  if jsonb_array_length(public.birus_session_snapshot(web_a)->'compensation') <> 1
+    or public.birus_session_snapshot(web_a)->'compensation'->0->>'title' is distinct from 'Kelas UJI'
+    or jsonb_array_length(public.birus_session_snapshot(web_b)->'compensation') <> 0 then
+    raise exception 'Compensation tick is missing, duplicated, or visible to another owner';
+  end if;
+  if not public.birus_compensation_check(web_a, '2025/2026 Genap', 'Kelas UJI', false)
+    or jsonb_array_length(public.birus_session_snapshot(web_a)->'compensation') <> 0 then
+    raise exception 'Compensation untick failed';
+  end if;
   if not public.birus_session_disconnect(web_a) or public.birus_save_academics(owner_a, lease_a, attendance, krs, grades) then
     raise exception 'A revoked lease changed academic data';
   end if;
   reset role;
 end $$;
 
-select 'Academic data and grades are owner-only and retain each source on partial scans' as result;
+select 'Academic data, grades, and the compensation checklist are owner-only and retain each source on partial scans' as result;
