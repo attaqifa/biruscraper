@@ -1,6 +1,7 @@
 import type { WeeklySchedule } from '../../src/schedule.ts';
 import type { Quiz } from '../../src/quizzes.ts';
 import type { Attendance, Krs } from '../../src/academics.ts';
+import type { Grades } from '../../src/grade-stats.ts';
 
 // One status vocabulary for tasks and quizzes: chips, filters, and the course library all read from here.
 export const statusLabels = {
@@ -16,7 +17,7 @@ export type Course = { course_key: string; name: string; state: 'complete' | 'pa
 export type Snapshot = { account: { connection: 'connected' | 'reconnect' | 'disconnected';
   sync: 'idle' | 'queued' | 'running' | 'complete' | 'partial' | 'failed'; last_complete_at: string | null; last_attempt_at: string | null };
   courses: Course[]; assignments: Task[]; schedule?: ScheduleSnapshot | null; quizzes?: AgendaQuiz[];
-  academics?: { attendance?: AcademicSnapshot<Attendance>; krs?: AcademicSnapshot<Krs> } | null };
+  academics?: { attendance?: AcademicSnapshot<Attendance>; krs?: AcademicSnapshot<Krs>; grades?: AcademicSnapshot<Grades> } | null };
 export type AcademicSnapshot<T> = { data: T | null; checked_at: string | null; failed: boolean };
 export type AgendaQuiz = Quiz & { course_key: string };
 export type ScheduleSnapshot = { week: WeeklySchedule | null; checked_at: string | null; failed: boolean };

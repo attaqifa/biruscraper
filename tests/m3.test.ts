@@ -3,8 +3,9 @@ import test from 'node:test';
 import { memberApi } from '../api/member.ts';
 import { workerApi } from '../api/sync-worker.ts';
 import { POST as scheduleDispatch, runScheduledSync } from '../api/scheduled-sync.ts';
-import { ATTENDANCE_DATA_PATH, MOODLE, SIAKAD, SPADA } from '../src/campus.ts';
+import { ATTENDANCE_DATA_PATH, GRADES_DATA_PATH, MOODLE, SIAKAD, SPADA } from '../src/campus.ts';
 import { attendancePath, krsPath } from '../src/academics.ts';
+import { gradesPath } from '../src/grades.ts';
 import { credentialVault } from '../src/m3/credentials.ts';
 import { sessionHash } from '../src/m3/session.ts';
 
@@ -41,7 +42,8 @@ function serveCampus(options: { expiry?: boolean; rejectRefresh?: boolean; netwo
     if (url.href === SIAKAD + '/beranda') {
       return new Response(`<span class="username-hide-on-mobile">${credentials.nim}</span><a class="ajaxify" href="/lms">LMS</a>`
         + (options.schedule ? `<a class="ajaxify" href="${scheduleMenu}">Jadwal Perkuliahan</a>
-          <a class="ajaxify" href="${attendancePath}">Presensi</a><a class="ajaxify" href="${krsPath}">Kartu Rencana Studi (KRS)</a>` : ''));
+          <a class="ajaxify" href="${attendancePath}">Presensi</a><a class="ajaxify" href="${krsPath}">Kartu Rencana Studi (KRS)</a>
+          <a class="ajaxify" href="${gradesPath}">Nilai Mahasiswa</a>` : ''));
     }
     if (url.href === SIAKAD + attendancePath + '/first_load/yes') return new Response('<select id="idThnSem">'
       + '<option value="20252">2025/2026 Genap</option><option value="20261">2026/2027 Ganjil</option></select>');
@@ -53,6 +55,16 @@ function serveCampus(options: { expiry?: boolean; rejectRefresh?: boolean; netwo
       assert.equal(String(init?.body), 'idThnSem=20261');
       return new Response('<table><thead><tr><th>NO</th><th>MATA KULIAH</th><th>PERTEMUAN</th><th>TANGGAL</th>'
         + '<th>ALPHA</th><th>IJIN</th><th>SAKIT</th></tr></thead><tbody><tr><td colspan="7">Tidak ada data</td></tr></tbody></table>');
+    }
+    if (url.href === SIAKAD + gradesPath + '/first_load/yes') return new Response('<select id="idThnSem">'
+      + '<option value="20261">2026/2027 Ganjil</option><option value="20252">2025/2026 Genap</option></select>');
+    if (url.href === SIAKAD + GRADES_DATA_PATH) {
+      assert.equal(new Headers(init?.headers).get('X-Requested-With'), 'XMLHttpRequest');
+      assert.equal(init?.method, 'POST');
+      const rows = String(init?.body) === 'idThnSem=20252'
+        ? '<tr><td>1</td><td>MK01</td><td>Jaringan Komputer</td><td>3</td><td>6</td><td>B+</td></tr>' : '';
+      return new Response('<table><thead><tr><th>NO</th><th>KODE MK</th><th>NAMA MATA KULIAH</th><th>SKS</th>'
+        + `<th>JAM</th><th>NILAI</th></tr></thead><tbody>${rows}</tbody></table>`);
     }
     if (url.href === SIAKAD + krsPath + '/first_load/yes') {
       return new Response('Cetak KRS dapat dilakukan mulai tanggal 10-08-2026 sampai dengan tanggal 14-09-2026');
@@ -205,7 +217,7 @@ function testWorker(options: Parameters<typeof serveCampus>[0], completed: strin
     if (url.pathname.endsWith('/birus_save_course')) saved.push(args.p_course);
     if (url.pathname.endsWith('/birus_save_schedule')) schedules.push(args.p_schedule);
     if (url.pathname.endsWith('/birus_save_academics')) {
-      academics.push({ attendance: args.p_attendance, krs: args.p_krs });
+      academics.push({ attendance: args.p_attendance, krs: args.p_krs, grades: args.p_grades });
       if (academicStatus !== 200) return new Response(null, { status: academicStatus });
     }
     if (url.pathname.endsWith('/birus_finish')) finished.push(args.p_state);
@@ -225,7 +237,13 @@ test('pekerja membaca jadwal dengan sesi SIAKAD yang sama dan tetap menyimpan tu
       lecturer: null, room: null, link: null },
   ] }]);
   assert.deepEqual(flow.academics, [{ attendance: { term: '2026/2027 Ganjil', courses: [] },
-    krs: { term: '2026/2027 Ganjil', print_starts_on: '2026-08-10', print_ends_on: '2026-09-14' } }]);
+    krs: { term: '2026/2027 Ganjil', print_starts_on: '2026-08-10', print_ends_on: '2026-09-14' },
+    // Terms are stored oldest first; the current term has no published grades yet.
+    grades: { official_ipk: null, terms: [
+      { term: '2025/2026 Genap', official_ips: null,
+        courses: [{ code: 'MK01', title: 'Jaringan Komputer', credits: 3, letter: 'B+', points: null }] },
+      { term: '2026/2027 Ganjil', official_ips: null, courses: [] },
+    ] } }]);
   assert.equal(flow.saved[0].key, 'moodle:10');
 });
 
