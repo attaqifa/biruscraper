@@ -9,7 +9,7 @@ declare
 begin
   if has_function_privilege('anon', 'public.birus_agent_snapshot(text)', 'EXECUTE')
     or has_function_privilege('authenticated', 'public.birus_agent_assignment_access(text,text)', 'EXECUTE')
-    or has_function_privilege('authenticated', 'public.birus_issue_agent_token(text,text)', 'EXECUTE') then
+    or has_function_privilege('authenticated', 'public.birus_issue_agent_token(text,text,text)', 'EXECUTE') then
     raise exception 'Browser roles can execute agent RPCs';
   end if;
 

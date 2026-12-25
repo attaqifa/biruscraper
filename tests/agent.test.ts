@@ -17,6 +17,8 @@ function database(answers: Record<string, unknown>) {
   const calls: { name: string; args: Record<string, unknown> }[] = [];
   const transport: typeof fetch = async (input, init) => {
     const name = new URL(String(input)).pathname.replace('/rest/v1/rpc/birus_', '');
+    // Every agent request also touches the key; recorded only where a test asks about it.
+    if (name === 'agent_touch' && !(name in answers)) return new Response(null, { status: 404 });
     calls.push({ name, args: JSON.parse(String(init?.body)) });
     if (!(name in answers)) return new Response(null, { status: 404 });
     return Response.json(answers[name]);
@@ -80,24 +82,37 @@ const dashboardRequest = (body?: object, origin = site) => new Request(`${site}/
 test('token agen hanya dibuat dari sesi dasbor dan disimpan sebagai hash', async () => {
   const db = database({ issue_agent_token: { createdAt: '2026-12-02T00:00:00Z', expiresAt: '2027-01-01T00:00:00Z' } });
   const api = agentTokenApi(env, db.transport);
-  assert.equal((await api(dashboardRequest({ action: 'issue' }, 'https://evil.example'))).status, 403);
-  assert.equal((await api(dashboardRequest({ action: 'issue', extra: 1 }))).status, 400);
+  assert.equal((await api(dashboardRequest({ action: 'issue', app: 'codex' }, 'https://evil.example'))).status, 403);
+  assert.equal((await api(dashboardRequest({ action: 'issue', app: 'codex', extra: 1 }))).status, 400);
+  for (const bad of [{ action: 'issue' }, { action: 'issue', app: 'lama' }, { action: 'issue', app: 'cursor' }, { action: 'revoke', app: 'cursor' }]) {
+    assert.equal((await api(dashboardRequest(bad))).status, 400);
+  }
   assert.equal((await api(new Request(`${site}/api/agent-token`))).status, 401);
-  const response = await api(dashboardRequest({ action: 'issue' }));
+  const response = await api(dashboardRequest({ action: 'issue', app: 'codex' }));
   assert.equal(response.status, 201);
   const { token } = await response.json();
   assert.match(token, /^birus_agent_[A-Za-z0-9_-]{43}$/);
   assert.equal(db.calls.length, 1);
   assert.equal(db.calls[0].args.p_token_hash, sha(token));
   assert.equal(db.calls[0].args.p_session_hash, sha('s'.repeat(43)));
+  assert.equal(db.calls[0].args.p_app, 'codex');
 });
 
 test('pencabutan token dan status mengikuti sesi dasbor', async () => {
   const db = database({ revoke_agent_token: true, agent_token_status: { token: null } });
   const api = agentTokenApi(env, db.transport);
-  assert.equal((await api(dashboardRequest({ action: 'revoke' }))).status, 204);
+  assert.equal((await api(dashboardRequest({ action: 'revoke', app: 'lama' }))).status, 204);
   assert.deepEqual(await (await api(dashboardRequest())).json(), { token: null });
   assert.equal((await agentTokenApi(env, database({ agent_token_status: null }).transport)(dashboardRequest())).status, 401);
+});
+
+test('setiap pembacaan memperpanjang kunci, dan kegagalannya tidak menghalangi data', async () => {
+  const { token, hash } = createAgentToken();
+  for (const answers of [{ agent_touch: null }, {}] as Record<string, unknown>[]) {
+    const db = database({ agent_schedule: { connection: 'connected', schedule: null }, ...answers });
+    assert.equal((await agentApi(env, db.transport, noCampus)(agentRequest('op=schedule', token))).status, 200);
+    if ('agent_touch' in answers) assert.deepEqual(db.calls[0], { name: 'agent_touch', args: { p_token_hash: hash } });
+  }
 });
 
 test('teks lampiran dibaca utuh untuk DOCX, PPTX berurutan, dan TXT; format lain ditolak', async () => {

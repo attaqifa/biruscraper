@@ -29,6 +29,8 @@ export function agentApi(env: NodeJS.ProcessEnv, database: typeof fetch = fetch,
     if (!hash) return denied();
     const params = new URL(request.url).searchParams;
     const op = params.get('op');
+    // Keeps a key in use from expiring. Never blocks the read itself.
+    await supabaseStore(env, database).rpc('agent_touch', { p_token_hash: hash }).catch(() => {});
     if (op === 'course-materials') return materials(request);
     const id = params.get('id');
     const file = params.get('file');

@@ -9,23 +9,23 @@ test('cara pasang asisten AI baru tampil setelah kunci akses dibuat, lalu alamat
   await page.route('**/api/member', route => route.fulfill({ json: data }));
   await page.route('**/api/telegram-link', route => route.fulfill({ status: 404 }));
   await page.route('**/api/agent-token', route => route.request().method() === 'GET'
-    ? route.fulfill({ json: { token: null } })
-    : route.fulfill({ status: 201, json: { token, createdAt: '2026-12-03T03:00:00Z', expiresAt: '2027-01-02T03:00:00Z' } }));
+    ? route.fulfill({ json: { keys: [] } })
+    : route.request().postDataJSON().action === 'revoke' ? route.fulfill({ status: 204 })
+    : route.fulfill({ status: 201, json: { token, createdAt: '2026-12-03T03:00:00Z', expiresAt: '2027-03-03T03:00:00Z' } }));
 
   await page.goto('/?view=akun');
   const section = page.locator('.settings section', { has: page.getByRole('heading', { name: 'Akses asisten AI' }) });
-  const apps = section.getByRole('group', { name: 'Pasang di aplikasi' });
+  const apps = section.getByRole('group', { name: 'Aplikasi asisten' });
   await expect(page.getByRole('heading', { name: 'Akses asisten AI', exact: true })).toBeVisible();
   await expect(section.locator('h2 img')).toHaveCount(3);
-  await expect(section.getByRole('button', { name: 'Buat kunci akses' })).toBeVisible();
-  await expect(apps).toHaveCount(0);
+  await expect(section.getByRole('button', { name: 'Buat kunci Claude' })).toBeVisible();
+  await expect(apps.getByRole('button')).toHaveText(['Claude', 'Codex', 'Antigravity']);
   await expect(section.locator('pre')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await section.screenshot({ path: info.outputPath('agent-empty.png') });
 
-  await section.getByRole('button', { name: 'Buat kunci akses' }).click();
+  await section.getByRole('button', { name: 'Buat kunci Claude' }).click();
   await expect(section.getByText('Kunci akses tidak akan ditampilkan lagi.')).toBeVisible();
-  await expect(apps.getByRole('button')).toHaveText(['Claude', 'Codex', 'Antigravity']);
   await expect(apps.getByRole('button', { name: 'Claude' })).toHaveAttribute('aria-pressed', 'true');
   await expect(section.locator('pre').first()).toHaveText(`${new URL(page.url()).origin}/api/mcp?key=${token}`);
   await expect(section.locator('pre').nth(1)).toContainText('claude mcp add --transport http --scope user biruscraper "');
@@ -35,20 +35,24 @@ test('cara pasang asisten AI baru tampil setelah kunci akses dibuat, lalu alamat
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await section.screenshot({ path: info.outputPath('agent-issued.png') });
 
+  // Each app gets its own key, and adding one leaves the other in place.
   await apps.getByRole('button', { name: 'Codex' }).click();
   await expect(apps.getByRole('button', { name: 'Codex' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(section.locator('pre')).toHaveCount(1);
-  await expect(section.locator('pre')).toContainText(`BIRUS_AGENT_TOKEN=${token}`);
+  await expect(section.locator('pre')).toHaveCount(0);
+  await section.getByRole('button', { name: 'Buat kunci Codex' }).click();
+  await expect(section.locator('pre')).toHaveText(`codex mcp add biruscraper --url "${new URL(page.url()).origin}/api/mcp?key=${token}"`);
   await section.screenshot({ path: info.outputPath('agent-codex.png') });
 
-  // Revoking the key takes the setup away again, since it no longer has a key to show.
-  // It asks first; Escape backs out and puts focus back on the button.
-  await section.getByRole('button', { name: 'Cabut kunci akses' }).click();
-  await expect(section.getByRole('group', { name: 'Cabut kunci akses?' })).toBeFocused();
+  // Revoking a key takes its setup away again. It asks first; Escape backs out and puts focus back on the button.
+  const revoke = section.getByRole('button', { name: 'Cabut kunci Codex' });
+  await revoke.click();
+  await expect(section.getByRole('group', { name: 'Cabut kunci Codex?' })).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(section.getByRole('button', { name: 'Cabut kunci akses' })).toBeFocused();
-  await section.getByRole('button', { name: 'Cabut kunci akses' }).click();
+  await expect(revoke).toBeFocused();
+  await revoke.click();
   await section.getByRole('button', { name: 'Ya, cabut kunci' }).click();
-  await expect(section.getByRole('button', { name: 'Buat kunci akses' })).toBeVisible();
+  await expect(section.getByRole('button', { name: 'Buat kunci Codex' })).toBeVisible();
   await expect(section.locator('pre')).toHaveCount(0);
+  await apps.getByRole('button', { name: 'Claude' }).click();
+  await expect(section.getByRole('button', { name: 'Cabut kunci Claude' })).toBeVisible();
 });
