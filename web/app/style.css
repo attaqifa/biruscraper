@@ -43,16 +43,14 @@ a.primary{display:inline-flex;vertical-align:middle;border:1px solid var(--fill)
 .login-form h1{font-size:clamp(1.9rem,3vw,2.7rem)}.login-form>.trust{margin:18px 0 0;font-size:.86rem}
 .data-note summary{display:flex;align-items:center;gap:6px;width:fit-content;min-height:44px;color:var(--blue);font-size:.88rem;font-weight:650;list-style:none}
 .data-note summary::-webkit-details-marker{display:none}.data-note[open] summary svg{transform:rotate(180deg)}
-.data-note ul{display:grid;gap:8px;margin:2px 0 0;padding-left:18px;color:var(--muted);font-size:.86rem;line-height:1.55;max-width:65ch}.login-form>p,.settings section>p{margin:10px 0 22px}
+.data-note ul{display:grid;gap:8px;margin:2px 0 0;padding-left:18px;color:var(--muted);font-size:.86rem;line-height:1.55;max-width:65ch}.login-form>p{margin:10px 0 22px}
 .credentials{display:grid;gap:18px}.credentials>label:not(.choice),.mobile-course{display:grid;gap:7px;font-weight:650;font-size:.93rem}
 .field-error{margin-top:-12px;color:var(--danger);font-size:.84rem;font-weight:600}.credentials input[aria-invalid=true]{border-color:var(--danger)}
 .password{position:relative;display:block}.password input{width:100%;padding-right:48px}.eye{position:absolute;right:2px;top:2px;bottom:2px;min-height:0;display:grid;place-items:center;width:42px;border:0;padding:0;background:none;color:var(--muted)}.eye svg{width:18px}
 .choice{display:flex;gap:10px;align-items:flex-start;font-size:.92rem}.choice input{width:18px;height:18px;margin:1px 0;accent-color:var(--blue);flex:none}.choice small,.task small,.courses small{display:block;margin-top:3px}
-.loading{margin:52px auto;animation:reveal .2s .4s both}.settings{max-width:680px;padding:40px 0 64px}.settings section{border-top:1px solid var(--line);padding:26px 0}.settings h1{margin:0 0 26px}.settings .credentials{max-width:420px}.danger{color:var(--danger)}.confirm p{margin:8px 0 15px}.confirm:focus{outline:none}
+.loading{margin:52px auto;animation:reveal .2s .4s both}.settings{max-width:680px;padding:40px 0 64px}.settings h1{margin:0 0 26px}.settings .credentials{max-width:420px}.danger{color:var(--danger)}.confirm p{margin:8px 0 15px}.confirm:focus{outline:none}
 .agenda{padding:40px 0 64px}.date svg{color:var(--blue)}
 .page-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:0 0 26px}.page-heading p{margin-top:9px;font-size:.93rem}
-.academics-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,31%);align-items:start;gap:clamp(22px,4vw,58px)}
-.academics-grid h2{margin-bottom:10px}
 .attendance,.academic-krs{min-width:0;overflow-wrap:anywhere}
 .attendance-table{width:100%;border-collapse:collapse;font-size:.92rem}
 .attendance-table caption{text-align:left;color:var(--muted);font-size:.88rem;margin-bottom:12px;line-height:1.5}
@@ -92,7 +90,7 @@ a.primary{display:inline-flex;vertical-align:middle;border:1px solid var(--fill)
 .attendance-table tfoot .compensation-cell small{display:block;white-space:normal;color:var(--muted);font-weight:500}
 .attendance-table tr.paid .compensation-cell span{color:var(--muted)}
 .compensation-cell .none{color:var(--dim)}
-.grades{margin-top:clamp(30px,5vw,52px);padding-top:26px;border-top:1px solid var(--line);min-width:0;overflow-wrap:anywhere}
+.grades{min-width:0;overflow-wrap:anywhere}
 .grades h2{margin-bottom:14px}.grades h3{font-size:1rem;margin:0 0 10px}
 .grade-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 24px;margin:0 0 26px}
 .grade-summary dt{color:var(--muted);font-size:.86rem}.grade-summary dd{margin:3px 0 0;font-size:1.5rem;font-weight:700}
@@ -121,7 +119,7 @@ a.primary{display:inline-flex;vertical-align:middle;border:1px solid var(--fill)
 .grade-xlabels{list-style:none;margin:8px 0 0 26px;padding:0;display:grid;font-size:.78rem;line-height:1.3;color:var(--muted);text-align:center}
 .grade-xlabels li{display:grid;min-width:0}
 .grade-readout{margin-top:14px;min-height:3.4em;padding:10px 12px;border-radius:var(--radius);background:var(--sunk);font-size:.92rem;line-height:1.55;color:var(--ink)}
-.grade-next{margin:30px 0 28px;padding-top:22px;border-top:1px solid var(--line)}.grade-next>.grade-note{margin:0 0 12px}
+.grade-next>.grade-note{margin:0 0 12px}
 .grade-credits{display:grid;gap:6px;max-width:220px;font-size:.86rem;font-weight:620}.grade-credits input{width:100%}
 .grade-panel h4{font-size:.98rem;margin:0 0 2px}.grade-hint{margin:0 0 12px;font-size:.86rem;color:var(--muted)}
 .grade-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(26px,4vw,48px);margin:16px 0 0;align-items:start}
@@ -138,7 +136,6 @@ a.primary{display:inline-flex;vertical-align:middle;border:1px solid var(--fill)
 .grade-scenarios span{color:var(--muted)}.grade-scenarios strong{color:var(--ink)}
 .grade-alert{display:flex;gap:10px;margin:14px 0 0;padding:12px 14px;border:1px solid var(--line);border-left:4px solid var(--danger);border-radius:var(--radius);font-size:.9rem}
 .grade-alert svg{flex:none;margin-top:2px;color:var(--danger)}.grade-alert strong{color:var(--ink)}.grade-alert ul{margin:6px 0;padding-left:18px}.grade-alert p{margin:0;color:var(--muted)}
-.grade-distribution{margin:0 0 26px}
 .grade-bars{list-style:none;margin:0;padding:0;display:grid;gap:9px;font-size:.86rem;color:var(--muted)}
 .grade-bars li{display:grid;grid-template-columns:2.4em minmax(0,1fr) auto;align-items:center;gap:10px}
 .grade-letter{font-weight:700;color:var(--ink)}
@@ -146,7 +143,7 @@ a.primary{display:inline-flex;vertical-align:middle;border:1px solid var(--fill)
 .grade-courses table{margin-top:12px}.grade-courses caption{color:var(--ink);font-weight:650}
 @media(max-width:860px){.grade-columns{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:520px){.grade-plot{height:170px}.grade-chart-head{margin-bottom:12px}}
-@media(max-width:740px){.academics-grid{grid-template-columns:minmax(0,1fr);gap:24px}.academic-krs{border-top:1px solid var(--line);padding-top:22px}.attendance-table{font-size:.85rem}.attendance-table th,.attendance-table td{padding-inline:5px}}
+@media(max-width:740px){.attendance-table{font-size:.85rem}.attendance-table th,.attendance-table td{padding-inline:5px}}
 @media(max-width:460px){.top-inner:has(nav){flex-wrap:wrap;gap:4px;padding-block:8px}.top nav{width:100%}.top nav a{flex:1;justify-content:center}}
 .warning{padding:14px 16px;border-radius:var(--radius);margin-bottom:18px;font-size:.92rem;background:var(--warn-bg);color:var(--warn-ink)}.wrap>.warning{margin-top:16px}
 .schedule{margin-bottom:28px;border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow-wrap:anywhere}
@@ -216,8 +213,11 @@ a.primary{display:inline-flex;vertical-align:middle;border:1px solid var(--fill)
 .task-detail-source{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 12px;margin-bottom:4px}
 .task-detail-source a{display:inline-flex;align-items:center;gap:4px;min-height:44px;font-size:.83rem}
 .course-library{max-width:960px}
-.library-picker{display:grid;gap:6px;max-width:460px;margin-bottom:26px;font-size:.85rem;font-weight:650}
-.library-picker select{width:100%;font-weight:560}
+.library-picker{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:26px}
+.library-picker button{display:flex;flex-direction:column;justify-content:center;min-height:44px;padding:.4rem .8rem;font-size:.88rem;text-align:left;line-height:1.35}
+.library-picker button[aria-pressed=true]{background:var(--soft);border-color:var(--blue);color:var(--blue-dark)}
+.library-picker small{font-size:.78rem;font-weight:620;color:var(--warn-ink)}
+@media(max-width:600px){.library-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
 .course-contents-heading{display:flex;align-items:center;justify-content:space-between;gap:0 20px;flex-wrap:wrap;margin-bottom:16px}
 .course-contents-heading h2,.material-heading-text{min-width:0;overflow-wrap:anywhere}
 .material-section{margin:0 0 24px;scroll-margin-top:16px}
@@ -257,14 +257,14 @@ aside button[aria-pressed=true]{background:var(--soft);color:var(--blue-dark)}as
 @media(max-width:380px){.wrap{width:calc(100% - 24px)}.brand{font-size:1.1rem}.task{grid-template-columns:1fr}.top nav{gap:0}.cover{padding:16px}.folio{width:60px}}
 @media(max-width:480px){.schedule-overview{padding:15px 14px 6px;column-gap:16px}.schedule-week{padding:0 14px}.schedule-day li{grid-template-columns:1fr}.schedule-day li+li{margin-top:6px}}
 @media(max-width:520px){.top nav{gap:2px}.top nav svg{display:none}.top nav a{padding-inline:6px;font-size:.88rem}}
-/* Akun → Akses asisten AI: token controls, app picker, then one labelled snippet per place to paste it. */
-.agent-access h2{display:flex;align-items:center;gap:12px}.agent-logos{display:inline-flex}
-.agent-logos span{display:grid;place-items:center;width:30px;height:30px;border:1px solid var(--line);border-radius:50%;background:var(--surface);box-shadow:0 0 0 2px var(--paper),0 2px 5px -1px var(--shadow)}
-.agent-logos span+span{margin-left:-7px}.agent-logos img{display:block}
-.agent-access h3{margin:30px 0 4px;font-size:.98rem;letter-spacing:-.01em}
-.agent-clients{flex-wrap:wrap;column-gap:clamp(14px,4vw,22px)}.agent-clients button{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}.agent-clients img{flex:none}.agent-clients .agent-on{width:14px;height:14px;color:var(--blue)}
-.agent-fresh{margin:16px 0 0;padding:11px 14px;border-radius:var(--radius);background:var(--note-bg);color:var(--note-ink);font-size:.9rem}.agent-fresh strong{color:inherit}
-.agent-step{margin-top:22px}.agent-step>strong{display:block;font-size:.95rem}.agent-step>p{margin:3px 0 0;font-size:.92rem}
+/* Akun → Asisten AI: pick an app, make a key, copy it. */
+.agent-access h3{margin:22px 0 8px;font-size:.96rem}
+.agent-clients{display:flex;flex-wrap:wrap;gap:8px}.agent-clients button{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.agent-clients button[aria-pressed=true]{background:var(--soft);border-color:var(--blue);color:var(--blue-dark)}
+.agent-clients img{flex:none}.agent-clients .agent-on{width:14px;height:14px;color:var(--blue)}
+.agent-state{margin-top:18px}.agent-actions{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 4px}
+.agent-fresh{margin:0;padding:11px 14px;border-radius:var(--radius);background:var(--note-bg);color:var(--note-ink);font-size:.9rem}.agent-fresh strong{color:inherit}
+.agent-step{margin-top:12px}.agent-step>p{margin:10px 0;font-size:.92rem}
 .snippet{margin-top:10px;border-radius:var(--radius);background:var(--sunk)}
 .snippet-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 4px 0 12px;color:var(--muted);font-size:.8rem;font-weight:620}
 .snippet-head button{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 10px;border:0;background:transparent;color:var(--blue);font-size:.84rem}
@@ -290,14 +290,12 @@ aside button[aria-pressed=true]{background:var(--soft);color:var(--blue-dark)}as
 .agenda-reference .academic-calendar { margin:8px 0 0 }
 .agenda-reference .academic-calendar-overview, .agenda-reference .academic-calendar-groups,
 .agenda-reference .academic-calendar-holidays .rows { grid-template-columns:1fr }
-.course-checks { margin-top:22px }
-.course-checks h2 { font-size:1.08rem; margin-bottom:3px }
 .course-checks li { padding:8px 0 }
 .course-checks small { display:block }
 @media (max-width:740px) {
-  .activity { grid-template-columns:minmax(0,1fr); gap:4px }
   .activity .deadline { display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 6px }
-  .activity > div:nth-child(3) { max-width:none; display:flex; flex-wrap:wrap; align-items:center; gap:2px 10px }
+  .activity { gap:2px 12px; align-items:center }
+  .activity > div:nth-child(3) { max-width:none; display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:2px 10px }
   .activity > div:nth-child(3) small { margin:0 }
   .row-moodle { display:inline-flex }
   .agenda-reference { border-top:1px solid var(--line); border-radius:0; padding-top:12px }
@@ -312,16 +310,29 @@ aside button[aria-pressed=true]{background:var(--soft);color:var(--blue-dark)}as
 .agenda-sync svg { display:inline-block; vertical-align:-2px; margin-right:4px; color:var(--blue) }
 .agenda-sync.warn, .agenda-sync.warn svg { color:var(--warn-ink) }
 
+.agenda-heading .agenda-brief { color:var(--ink); font-size:1.05rem; font-weight:600 }
+
+/* Sections that only confirm all is well stay folded to one line. */
+.fold { margin:22px 0; border-top:1px solid var(--line) }
+.fold summary { display:flex; align-items:center; gap:8px; min-height:48px; list-style:none; cursor:pointer }
+.fold summary::-webkit-details-marker { display:none }
+.fold summary h2, .fold summary h3 { margin:0; font-size:1rem }
+.fold summary > span { font-size:.78rem; font-weight:650; background:var(--chip); padding:2px 7px; border-radius:5px; color:var(--chip-ink) }
+.fold summary small { color:var(--muted); font-size:.82rem }
+.fold summary svg { margin-left:auto; flex:none; color:var(--blue) }
+.fold[open] summary svg { transform:rotate(180deg) }
+
 /* Next deadline: the single item to act on first, above the full list. */
 .next-up h2 { font-size:1.12rem; margin-bottom:8px }
 .next-item { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px 20px; align-items:center; padding:16px 18px; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface) }
-.next-what strong { display:block; font-size:1.08rem; font-weight:680; line-height:1.35; color:var(--ink) }
+.next-up { margin:18px 0 }
+.next-what .activity-title { font-size:1.08rem }
 .next-what small { display:block; font-size:.82rem; margin-top:2px }
 .next-when { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; font-size:.9rem; color:var(--ink) }
 .next-when time { font-weight:650 }
 .next-open { grid-column:2; grid-row:1/span 2; gap:6px }
 .agenda-filters .verify-summary { flex:0 1 auto }
-@media (min-width:741px) { .workspace { row-gap:18px } .workspace > .next-up, .workspace > .list-pane { grid-column:1 } .agenda-reference { grid-column:2; grid-row:1/span 2; position:sticky; top:24px; align-self:start; max-height:calc(100vh - 48px); overflow-y:auto; overscroll-behavior:contain; padding:2px 4px; margin:-2px -4px } }
+@media (min-width:741px) { .list-pane .task { align-items:center } .workspace { row-gap:18px } .workspace > .list-pane { grid-column:1 } .agenda-reference { grid-column:2; position:sticky; top:24px; align-self:start; max-height:calc(100vh - 48px); overflow-y:auto; overscroll-behavior:contain; padding:2px 4px; margin:-2px -4px } }
 /* Akun copy reads as prose: cap the measure and avoid one-word last lines. */
 p { text-wrap:pretty }
 .settings p { max-width:70ch }
@@ -440,3 +451,33 @@ p { text-wrap:pretty }
   .theme-choice label { flex-direction:column; justify-content:center; gap:4px; min-height:58px; padding:6px 4px; font-size:.84rem; text-align:center }
 }
 .attendance-table thead th{white-space:nowrap}
+
+/* Akun: a short menu; each row says its status and opens its own controls. */
+.settings section { border-bottom:1px solid var(--line) }
+.settings h1 + section, .settings .warning + section { border-top:1px solid var(--line) }
+.settings details[name=akun] > summary { display:flex; align-items:center; gap:14px; min-height:68px; padding:10px 0; list-style:none }
+.settings details[name=akun] > summary::-webkit-details-marker { display:none }
+.settings summary > svg { flex:none; color:var(--muted) }
+.settings summary > svg:last-child { margin-left:auto; color:var(--blue) }
+.settings details[open] > summary > svg:last-child { transform:rotate(180deg) }
+.settings details[name=akun] > summary h2 { margin:0; font-size:1.02rem }
+.settings details[name=akun] > summary small { display:block; margin-top:2px; font-size:.86rem; color:var(--muted) }
+.settings details[name=akun] > summary small.on { color:var(--ok-ink) }
+.settings details[name=akun] > summary small.warn { color:var(--warn-ink) }
+.setting-body { padding:4px 0 26px 34px }
+.setting-body > p { margin:0 0 16px }
+.setting-exit { display:flex; align-items:center; gap:14px; min-height:68px; padding:10px 0 }
+.setting-exit > svg { flex:none; color:var(--muted) }
+.setting-exit > button { flex:1; min-height:48px; padding:0; border:0; background:none; text-align:left }
+@media (max-width:600px) { .setting-body { padding-left:0 } }
+
+/* Akademik: one part at a time; a dot marks a tab with something to settle. */
+.academic-tabs { margin-bottom:24px }
+.academic-tabs i { display:inline-block; width:8px; height:8px; margin-left:6px; border-radius:50%; background:var(--danger); vertical-align:2px }
+.academics .fold { margin:0 } .academics .fold[open] { padding-bottom:22px }
+.compensation-none { margin:0 0 16px }
+.compensation-rule summary { gap:6px; width:fit-content; list-style:none }
+.compensation-rule summary::-webkit-details-marker { display:none }
+.compensation-rule[open] summary svg { transform:rotate(180deg) }
+.grades .grade-alert { margin:0 0 24px }
+.choice small b { color:var(--ink); font-weight:650 }

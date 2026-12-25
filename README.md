@@ -167,7 +167,7 @@ Buka [http://localhost:3000](http://localhost:3000).
 [`mcp/server.ts`](mcp/server.ts) adalah server MCP stdio yang **hanya membaca**: agenda (`list_agenda`), instruksi tugas (`get_assignment`), dan teks satu lampiran pilihan (`read_attachment`, untuk PDF teks, DOCX, PPTX, TXT, MD, dan CSV). `get_academic_calendar` memberi jadwal semester (daftar ulang, UTS, UAS, remedial, libur) dari kalender akademik Polinema; data ini publik dan tidak membaca akun anggota. `get_class_schedule` membaca jadwal kuliah mingguan terakhir dari SIAKAD dan bisa dipakai semua kunci yang masih berlaku, termasuk kunci lama. Terapkan dulu [migrasi jadwal agen](supabase/migrations/20261212000000_agent_schedule.sql), lalu jalankan [uji jadwal dua akun](tests/sql/agent-schedule.sql). Server ini juga menyediakan prompt `checklist-tugas`, `kerjakan-tugas`, dan `tinjau-draf`. Server tidak bisa mengunggah atau mengumpulkan tugas. Semua aplikasi (Claude, Codex, Antigravity) memakai alamat jarak jauh yang sama (lihat di bawah), jadi tidak perlu salinan kode. Server lokal hanya diperlukan untuk prompt `kerjakan-tugas` dan `tinjau-draf`, yang membaca dan menulis file di komputer.
 
 1. Terapkan semua migrasi token agen, termasuk [kunci per aplikasi](supabase/migrations/20261225000000_agent_app_keys.sql), lalu jalankan [uji kunci per aplikasi](tests/sql/agent-app-keys.sql).
-2. Di dasbor, buka **Akun → Akses asisten AI**, pilih aplikasi, lalu buat kuncinya. Setiap aplikasi punya kunci sendiri, hanya ditampilkan sekali, dan dapat dicabut terpisah. Kunci berlaku 90 hari dan diperpanjang otomatis selama dipakai.
+2. Di dasbor, buka **Akun → Asisten AI**, pilih aplikasi, lalu buat kuncinya. Setiap aplikasi punya kunci sendiri, hanya ditampilkan sekali, dan dapat dicabut terpisah. Kunci berlaku 90 hari dan diperpanjang otomatis selama dipakai.
 3. Jalankan perintah yang ditampilkan.
 
 Codex:
@@ -196,7 +196,7 @@ Server MCP hanya memegang token agen. Kata sandi dan cookie kampus tetap berada 
 [`api/mcp.ts`](api/mcp.ts) menyediakan tool yang sama lewat HTTP (Streamable HTTP, tanpa sesi) untuk aplikasi yang terhubung dari cloud. Tool dibagi dengan server lokal melalui [`src/agent-tools.ts`](src/agent-tools.ts). Prompt yang memakai file lokal (`kerjakan-tugas`, `tinjau-draf`) tidak tersedia di sini. Biaya dan kuota AI tetap ditanggung akun Claude masing-masing.
 
 1. Terapkan [migrasi cache dan batas baca](supabase/migrations/20261203150000_agent_reads.sql), lalu jalankan [uji cache dua akun](tests/sql/agent-reads.sql).
-2. Di **Akun → Akses asisten AI**, pilih **Claude**, buat kuncinya, lalu salin alamat `https://<domain>/api/mcp?key=<token>`.
+2. Di **Akun → Asisten AI**, pilih **Claude**, buat kuncinya, lalu salin alamat `https://<domain>/api/mcp?key=<token>`.
 3. Di claude.ai buka **Customize → Connectors → Add custom connector**, tempel alamat itu, lalu pilih **No sign in**. Konektor juga tersedia di aplikasi HP dan desktop.
 4. Untuk Claude Code, daftarkan alamat yang sama:
 

@@ -26,6 +26,7 @@ test('materi kelas mengikuti urutan topik dan menemukan instruksi di halaman ter
     ] }] } });
   });
 
+  const picker = page.getByRole('group', { name: 'Mata kuliah' });
   await page.goto('/');
   const menu = page.getByRole('navigation', { name: 'Menu utama' });
   await menu.getByRole('link', { name: 'Materi' }).click();
@@ -44,7 +45,8 @@ test('materi kelas mengikuti urutan topik dan menemukan instruksi di halaman ter
   const account = await menu.getByRole('link', { name: 'Akun' }).boundingBox();
   expect(account!.x + account!.width).toBeLessThanOrEqual(page.viewportSize()!.width - 10);
   await page.screenshot({ path: info.outputPath('course-library.png'), fullPage: true });
-  await page.getByLabel('Mata kuliah').selectOption('moodle:12');
+  await expect(picker.getByRole('button', { name: 'Basis Data 1 belum dikirim' })).toHaveAttribute('aria-pressed', 'true');
+  await picker.getByRole('button', { name: 'Pemrograman Web' }).click();
   await expect(page.getByText('Belum ada isi yang bisa dibuka', { exact: false })).toBeVisible();
   await expect(course).toHaveCount(0);
 });
@@ -59,10 +61,11 @@ test('setiap halaman punya URL sendiri sehingga tautan dan tombol kembali bekerj
   await page.route('**/api/member', route => route.fulfill({ json: data }));
   await page.route('**/api/course-content?*', route => route.fulfill({ json: { sections: [] } }));
 
+  const picker = page.getByRole('group', { name: 'Mata kuliah' });
   await page.goto('/?view=materi&course=12');
   await expect(page.getByRole('heading', { name: 'Materi & tugas' })).toBeVisible();
-  await expect(page.getByLabel('Mata kuliah')).toHaveValue('moodle:12');
-  await page.getByLabel('Mata kuliah').selectOption('moodle:10');
+  await expect(picker.getByRole('button', { name: 'Pemrograman Web' })).toHaveAttribute('aria-pressed', 'true');
+  await picker.getByRole('button', { name: 'Basis Data' }).click();
   await expect(page).toHaveURL(/view=materi&course=10$/);
   const menu = page.getByRole('navigation', { name: 'Menu utama' });
   await menu.getByRole('link', { name: 'Akademik' }).click();
@@ -71,7 +74,7 @@ test('setiap halaman punya URL sendiri sehingga tautan dan tombol kembali bekerj
   await expect(menu.getByRole('link', { name: 'Materi' })).toHaveAttribute('href', '?view=materi');
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Materi & tugas' })).toBeVisible();
-  await expect(page.getByLabel('Mata kuliah')).toHaveValue('moodle:10');
+  await expect(picker.getByRole('button', { name: 'Basis Data' })).toHaveAttribute('aria-pressed', 'true');
   await page.goForward();
   await expect(page.getByRole('heading', { name: 'Akademik', level: 1 })).toBeVisible();
   await menu.getByRole('link', { name: 'Agenda' }).click();

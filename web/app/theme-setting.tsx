@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Monitor, Moon, Sun } from 'lucide-react';
+import { Monitor, Moon, Palette, Sun } from 'lucide-react';
+import { SettingRow } from './setting-row';
 
 // The boot script in layout.tsx applies the choice; this only stores it and asks for a re-apply.
 type Theme = 'system' | 'light' | 'dark';
@@ -23,11 +24,10 @@ export function ThemeSetting() {
     } catch { /* Storage blocked: the choice still applies until the page reloads. */ }
     window.dispatchEvent(new CustomEvent('themechange', { detail: next }));
   }
-  return <section><h2 id="theme-heading">Tampilan</h2>
-    <p>Tema terang dipakai kecuali kamu memilih gelap atau mengikuti perangkat.</p>
-    <div className="theme-choice" role="radiogroup" aria-labelledby="theme-heading">
+  return <SettingRow icon={Palette} title="Tampilan" status={choices.find(([value]) => value === theme)![1]}>
+    <div className="theme-choice" role="radiogroup" aria-label="Tampilan">
       {choices.map(([value, label, Icon]) => <label key={value}>
         <input type="radio" name="theme" value={value} checked={theme === value} onChange={() => choose(value)}/>
         <Icon size={16} aria-hidden="true"/>{label}</label>)}
-    </div></section>;
+    </div></SettingRow>;
 }

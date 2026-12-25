@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState } from 'react';
-import { TriangleAlert } from 'lucide-react';
+import { ChevronDown, TriangleAlert } from 'lucide-react';
 import {
   distribution, lowestLetterFor, nextPredicate, predicate, predicateSteps, projectIpk, requiredIps, termSummaries,
   termsToReach, totals, weakCourses, type Grades, type TermSummary, type Totals,
@@ -70,7 +70,7 @@ function TrendChart({ summaries, goal }: { summaries: TermSummary[]; goal: { nam
         {current.change !== null && <> ({delta.format(current.change)} dari semester sebelumnya)</>}
         {current.cumulative !== null && <> · IPK <strong>{ip.format(current.cumulative)}</strong></>}</>}
     </figcaption>
-    <p className="grade-note">Arahkan kursor atau ketuk satu semester untuk melihat angkanya. Angka lengkap ada di tabel di bawah.</p>
+    <p className="grade-note">Arahkan kursor atau ketuk satu semester untuk melihat angkanya.</p>
   </figure>;
 }
 
@@ -187,13 +187,27 @@ export function GradeStats({ grades }: { grades: Grades }) {
       <div><dt>SKS bernilai</dt><dd>{total.credits}</dd></div>
       {latest && <div><dt>IPS terakhir</dt><dd>{ip.format(latest.ips!)}
         {latest.change !== null && <small>{delta.format(latest.change)} dari semester sebelumnya</small>}</dd></div>}
-      <div><dt>Perkiraan predikat</dt><dd>{honor ?? 'Belum masuk kategori predikat'}
+      <div><dt>Perkiraan predikat</dt><dd>{honor ?? 'Belum ada'}
         <small>Jika lulus dengan IPK ini</small>
         {goal && <small>Naik ke {goal.name}: IPK {ip.format(goal.min)}, kurang {ip.format(goal.gap)}</small>}</dd></div>
     </dl>
 
+    <WeakNotice grades={grades}/>
+
     {graded && <TrendChart summaries={summaries} goal={goal}/>}
 
+    <details className="fold grade-next"><summary><h3>Simulasi dan target IPK</h3><ChevronDown size={16} aria-hidden="true"/></summary>
+      <p className="grade-note">Mata kuliah berganti tiap semester, jadi IPK digerakkan lewat IPS semester berikutnya.</p>
+      <label className="grade-credits" htmlFor={sksId}>SKS yang akan diambil
+        <input id={sksId} inputMode="numeric" value={credits} onChange={event => setCredits(event.target.value)}/>
+      </label>
+      <div className="grade-columns">
+        <NextTerm current={total} ipk={shown} perTerm={number(credits)} before={total.ipk} latest={latest?.ips ?? null}/>
+        <Planner current={total} ipk={shown} perTerm={number(credits)}/>
+      </div>
+    </details>
+
+    <details className="fold"><summary><h3>Angka tiap semester</h3><ChevronDown size={16} aria-hidden="true"/></summary>
     <table className="attendance-table grade-terms">
       <caption>IPS tiap semester dan IPK setelah semester itu.</caption>
       <thead><tr><th scope="col">Semester</th><th scope="col">SKS</th><th scope="col">IPS</th>
@@ -207,31 +221,17 @@ export function GradeStats({ grades }: { grades: Grades }) {
       </tr>)}</tbody>
     </table>
     {pending && <p className="grade-note">Nilai yang belum terbit tidak dihitung dalam IPS dan IPK.</p>}
-    <WeakNotice grades={grades}/>
+    </details>
 
-    <section className="grade-next" aria-labelledby={sksId + 'title'}>
-      <h3 id={sksId + 'title'}>Semester depan</h3>
-      <p className="grade-note">Mata kuliah berganti tiap semester, jadi IPK digerakkan lewat IPS semester berikutnya.</p>
-      <label className="grade-credits" htmlFor={sksId}>SKS yang akan diambil
-        <input id={sksId} inputMode="numeric" value={credits} onChange={event => setCredits(event.target.value)}/>
-      </label>
-      <div className="grade-columns">
-        <NextTerm current={total} ipk={shown} perTerm={number(credits)} before={total.ipk} latest={latest?.ips ?? null}/>
-        <Planner current={total} ipk={shown} perTerm={number(credits)}/>
-      </div>
-    </section>
-
-    <div className="grade-distribution">
-      <h3>Sebaran nilai</h3>
+    <details className="fold grade-distribution"><summary><h3>Sebaran nilai</h3><ChevronDown size={16} aria-hidden="true"/></summary>
       <ul className="grade-bars">{letters.map(entry => <li key={entry.letter}>
         <span className="grade-letter">{entry.letter}</span>
         <span className="grade-bar"><span style={{ width: entry.credits / widest * 100 + '%' }}/></span>
         <span>{entry.courses} mk · {entry.credits} SKS</span>
       </li>)}</ul>
-    </div>
+    </details>
 
-    <details className="data-note grade-courses">
-      <summary>Rincian mata kuliah</summary>
+    <details className="fold grade-courses"><summary><h3>Nilai tiap mata kuliah</h3><ChevronDown size={16} aria-hidden="true"/></summary>
       {grades.terms.filter(term => term.courses.length).map(term => <table key={term.term} className="attendance-table">
         <caption>{term.term}</caption>
         <thead><tr><th scope="col">Mata kuliah</th><th scope="col">SKS</th><th scope="col">Nilai</th></tr></thead>

@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
-import { ArrowUpRight, Check } from 'lucide-react';
+import { ArrowUpRight, Check, ChevronDown } from 'lucide-react';
 import { attendanceTerms, type Attendance } from '../../src/academics.ts';
 import { clock, compensation, compensationOwed, type CompensationCheck } from '../../src/compensation.ts';
 import { CourseDot } from './course-dot';
@@ -57,17 +57,7 @@ export function AttendanceSection({ attendance, checks, tones, busy, toggle, sta
       </>}
     </div>}
 
-    <details className="compensation-rule">
-      <summary>Cara menghitung kompen</summary>
-      <ol>
-        <li>Alpa di satu semester dibayar <strong>2×</strong> sebagai kompen di semester berikutnya.</li>
-        <li>Setiap semester kompen belum lunas, jumlahnya <strong>berlipat 2× lagi</strong> (×4, ×8, …).</li>
-        <li>Centang mata kuliah yang kompennya sudah lunas. Jumlahnya berhenti berlipat. Centang ini perlu karena SIAKAD
-          tidak selalu menghapus alpa setelah kompen.</li>
-      </ol>
-      <p>Contoh: alpa 3 → kompen 6 di semester berikutnya → 12 kalau belum lunas → 24.</p>
-      <p>Angkanya ditulis seperti di SIAKAD, tanpa :0 di belakangnya: 3 sama dengan 3:0 di SIAKAD, sedangkan 1:20 tetap 1:20.</p>
-    </details>
+    {!owed.due && terms.length > 0 && <p className="compensation-none">Tidak ada kompen yang harus dibayar semester ini.</p>}
 
     {shown && list && (shown.courses.length ? <table className="attendance-table">
       <caption>{list.upcoming ? 'Semester aktif. Alpa di semester ini menjadi kompen 2× di semester depan.'
@@ -99,6 +89,18 @@ export function AttendanceSection({ attendance, checks, tones, busy, toggle, sta
           : <>{clock(list.due)}<small className="ok"><Check size={13} aria-hidden="true"/>Lunas</small></>}</td>
       </tr></tfoot>
     </table> : <p>Belum ada catatan alpa, izin, atau sakit pada semester ini.</p>)}
+    <details className="compensation-rule">
+      <summary>Cara menghitung kompen <ChevronDown size={16} aria-hidden="true"/></summary>
+      <ol>
+        <li>Alpa di satu semester dibayar <strong>2×</strong> sebagai kompen di semester berikutnya.</li>
+        <li>Setiap semester kompen belum lunas, jumlahnya <strong>berlipat 2× lagi</strong> (×4, ×8, …).</li>
+        <li>Centang mata kuliah yang kompennya sudah lunas. Jumlahnya berhenti berlipat. Centang ini perlu karena SIAKAD
+          tidak selalu menghapus alpa setelah kompen.</li>
+      </ol>
+      <p>Contoh: alpa 3 → kompen 6 di semester berikutnya → 12 kalau belum lunas → 24.</p>
+      <p>Angkanya ditulis seperti di SIAKAD, tanpa :0 di belakangnya: 3 sama dengan 3:0 di SIAKAD, sedangkan 1:20 tetap 1:20.</p>
+    </details>
+
     {status}
     <a className="academic-source" href={source} target="_blank" rel="noreferrer">
       Buka presensi di SIAKAD <ArrowUpRight size={15} aria-hidden="true"/>

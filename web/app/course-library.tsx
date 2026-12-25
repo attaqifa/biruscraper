@@ -176,6 +176,8 @@ export function CourseLibrary({ snapshot, openSettings }: { snapshot: Snapshot; 
   const [selected, setSelected] = useState(() => 'moodle:' + new URLSearchParams(location.search).get('course'));
   const courses = snapshot.courses.filter(course => /^moodle:[1-9]\d{0,19}$/.test(course.course_key));
   const course = courses.find(entry => entry.course_key === selected) ?? courses[0];
+  const tones = courseTones(snapshot.courses);
+  const unsent = (key: string) => snapshot.assignments.filter(task => task.course_key === key && task.submission === 'not_submitted').length;
   function choose(key: string) {
     setSelected(key);
     const url = new URL(location.href);
@@ -188,10 +190,12 @@ export function CourseLibrary({ snapshot, openSettings }: { snapshot: Snapshot; 
     {snapshot.account.connection !== 'connected' ? <div className="library-feedback">
       <p>Hubungkan akun SIAKAD untuk melihat isi kelas.</p><button type="button" onClick={openSettings}>Buka pengaturan akun</button>
     </div> : course ? <>
-      <label className="library-picker">Mata kuliah<select value={course.course_key} onChange={event => choose(event.target.value)}>
-        {courses.map(entry => <option key={entry.course_key} value={entry.course_key}>{entry.name}</option>)}
-      </select></label>
-      <CourseContents key={course.course_key} id={course.course_key.slice(7)} title={course.name} tone={courseTones(snapshot.courses).key(course.course_key)}
+      <div className="library-picker" role="group" aria-label="Mata kuliah">
+        {courses.map(entry => { const count = unsent(entry.course_key); return <button key={entry.course_key} type="button"
+          aria-pressed={entry === course} onClick={() => choose(entry.course_key)}>
+          <span><CourseDot tone={tones.key(entry.course_key)}/>{entry.name}</span>{count > 0 && <small>{count} belum dikirim</small>}</button>; })}
+      </div>
+      <CourseContents key={course.course_key} id={course.course_key.slice(7)} title={course.name} tone={tones.key(course.course_key)}
         tasks={snapshot.assignments.filter(task => task.course_key === course.course_key)}/>
     </> : <p className="library-feedback">Mata kuliah yang tertaut ke Moodle muncul setelah sinkronisasi agenda.</p>}
   </div>;
