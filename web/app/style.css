@@ -262,7 +262,7 @@ aside button[aria-pressed=true]{background:var(--soft);color:var(--blue-dark)}as
 .agent-logos span{display:grid;place-items:center;width:30px;height:30px;border:1px solid var(--line);border-radius:50%;background:var(--surface);box-shadow:0 0 0 2px var(--paper),0 2px 5px -1px var(--shadow)}
 .agent-logos span+span{margin-left:-7px}.agent-logos img{display:block}
 .agent-access h3{margin:30px 0 4px;font-size:.98rem;letter-spacing:-.01em}
-.agent-clients{flex-wrap:wrap;column-gap:clamp(14px,4vw,22px)}.agent-clients button{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}.agent-clients img{flex:none}
+.agent-clients{flex-wrap:wrap;column-gap:clamp(14px,4vw,22px)}.agent-clients button{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}.agent-clients img{flex:none}.agent-clients .agent-on{width:14px;height:14px;color:var(--blue)}
 .agent-fresh{margin:16px 0 0;padding:11px 14px;border-radius:var(--radius);background:var(--note-bg);color:var(--note-ink);font-size:.9rem}.agent-fresh strong{color:inherit}
 .agent-step{margin-top:22px}.agent-step>strong{display:block;font-size:.95rem}.agent-step>p{margin:3px 0 0;font-size:.92rem}
 .snippet{margin-top:10px;border-radius:var(--radius);background:var(--sunk)}

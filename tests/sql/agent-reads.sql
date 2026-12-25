@@ -58,7 +58,7 @@ begin
   perform public.birus_agent_save_read(agent_a, '300', '', '{"instructions":"x"}');
   update birus_private.agent_reads set read_at = now() - interval '31 minutes' where assignment_id = '300';
   update birus_private.agent_reads set read_at = now() - interval '23 hours' where assignment_id = '100';
-  update birus_private.agent_tokens set campus_window = now() - interval '11 minutes' where user_id = owner_a;
+  update birus_private.agent_campus_limits set campus_window = now() - interval '11 minutes' where user_id = owner_a;
   set local role service_role;
   if public.birus_agent_read(agent_a, '100', file) ? 'cached' is not true then
     raise exception 'Attachment cache expired too early';

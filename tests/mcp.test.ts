@@ -16,6 +16,7 @@ function database(answers: Record<string, unknown>) {
   const calls: { name: string; args: Record<string, unknown> }[] = [];
   const transport: typeof fetch = async (input, init) => {
     const name = new URL(String(input)).pathname.replace('/rest/v1/rpc/birus_', '');
+    if (name === 'agent_touch') return new Response(null, { status: 404 });
     calls.push({ name, args: JSON.parse(String(init?.body)) });
     if (!(name in answers)) return new Response(null, { status: 404 });
     return Response.json(answers[name]);

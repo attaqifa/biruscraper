@@ -164,16 +164,16 @@ Buka [http://localhost:3000](http://localhost:3000).
 
 ### Konektor asisten AI (MCP)
 
-[`mcp/server.ts`](mcp/server.ts) adalah server MCP stdio yang **hanya membaca**: agenda (`list_agenda`), instruksi tugas (`get_assignment`), dan teks satu lampiran pilihan (`read_attachment`, untuk PDF teks, DOCX, PPTX, TXT, MD, dan CSV). `get_academic_calendar` memberi jadwal semester (daftar ulang, UTS, UAS, remedial, libur) dari kalender akademik Polinema; data ini publik dan tidak membaca akun anggota. `get_class_schedule` membaca jadwal kuliah mingguan terakhir dari SIAKAD dan bisa dipakai semua kunci yang masih berlaku, termasuk kunci lama. Terapkan dulu [migrasi jadwal agen](supabase/migrations/20261212000000_agent_schedule.sql), lalu jalankan [uji jadwal dua akun](tests/sql/agent-schedule.sql). Server ini juga menyediakan prompt `checklist-tugas`, `kerjakan-tugas`, dan `tinjau-draf`. Server tidak bisa mengunggah atau mengumpulkan tugas. Server lokal ini dipakai Codex dan Antigravity. Semua aplikasi Claude, termasuk Claude Code, memakai satu alamat konektor jarak jauh (lihat di bawah).
+[`mcp/server.ts`](mcp/server.ts) adalah server MCP stdio yang **hanya membaca**: agenda (`list_agenda`), instruksi tugas (`get_assignment`), dan teks satu lampiran pilihan (`read_attachment`, untuk PDF teks, DOCX, PPTX, TXT, MD, dan CSV). `get_academic_calendar` memberi jadwal semester (daftar ulang, UTS, UAS, remedial, libur) dari kalender akademik Polinema; data ini publik dan tidak membaca akun anggota. `get_class_schedule` membaca jadwal kuliah mingguan terakhir dari SIAKAD dan bisa dipakai semua kunci yang masih berlaku, termasuk kunci lama. Terapkan dulu [migrasi jadwal agen](supabase/migrations/20261212000000_agent_schedule.sql), lalu jalankan [uji jadwal dua akun](tests/sql/agent-schedule.sql). Server ini juga menyediakan prompt `checklist-tugas`, `kerjakan-tugas`, dan `tinjau-draf`. Server tidak bisa mengunggah atau mengumpulkan tugas. Semua aplikasi (Claude, Codex, Antigravity) memakai alamat jarak jauh yang sama (lihat di bawah), jadi tidak perlu salinan kode. Server lokal hanya diperlukan untuk prompt `kerjakan-tugas` dan `tinjau-draf`, yang membaca dan menulis file di komputer.
 
-1. Terapkan [migrasi token agen](supabase/migrations/20261202140000_agent_tokens.sql), lalu jalankan [uji token dua akun](tests/sql/agent-tokens.sql).
-2. Di dasbor, buka **Akun → Akses asisten AI → Buat token**. Token berlaku 30 hari, hanya ditampilkan sekali, dan dapat dicabut.
-3. Daftarkan server di aplikasi yang kamu pakai. Halaman Akun menampilkan perintah yang sudah berisi token.
+1. Terapkan semua migrasi token agen, termasuk [kunci per aplikasi](supabase/migrations/20261225000000_agent_app_keys.sql), lalu jalankan [uji kunci per aplikasi](tests/sql/agent-app-keys.sql).
+2. Di dasbor, buka **Akun → Akses asisten AI**, pilih aplikasi, lalu buat kuncinya. Setiap aplikasi punya kunci sendiri, hanya ditampilkan sekali, dan dapat dicabut terpisah. Kunci berlaku 90 hari dan diperpanjang otomatis selama dipakai.
+3. Jalankan perintah yang ditampilkan.
 
 Codex:
 
 ```bash
-codex mcp add biruscraper --env BIRUS_URL=https://<domain-biruscraper> --env BIRUS_AGENT_TOKEN=<token> -- node /path/ke/biruscraper/mcp/server.ts
+codex mcp add biruscraper --url "https://<domain-biruscraper>/api/mcp?key=<token>"
 ```
 
 Antigravity (**Manage MCP Servers → View raw config**, gabungkan ke `mcpServers`):
@@ -182,9 +182,8 @@ Antigravity (**Manage MCP Servers → View raw config**, gabungkan ke `mcpServer
 {
   "mcpServers": {
     "biruscraper": {
-      "command": "node",
-      "args": ["/path/ke/biruscraper/mcp/server.ts"],
-      "env": { "BIRUS_URL": "https://<domain-biruscraper>", "BIRUS_AGENT_TOKEN": "<token>" }
+      "serverUrl": "https://<domain-biruscraper>/api/mcp",
+      "headers": { "Authorization": "Bearer <token>" }
     }
   }
 }
@@ -197,7 +196,7 @@ Server MCP hanya memegang token agen. Kata sandi dan cookie kampus tetap berada 
 [`api/mcp.ts`](api/mcp.ts) menyediakan tool yang sama lewat HTTP (Streamable HTTP, tanpa sesi) untuk aplikasi yang terhubung dari cloud. Tool dibagi dengan server lokal melalui [`src/agent-tools.ts`](src/agent-tools.ts). Prompt yang memakai file lokal (`kerjakan-tugas`, `tinjau-draf`) tidak tersedia di sini. Biaya dan kuota AI tetap ditanggung akun Claude masing-masing.
 
 1. Terapkan [migrasi cache dan batas baca](supabase/migrations/20261203150000_agent_reads.sql), lalu jalankan [uji cache dua akun](tests/sql/agent-reads.sql).
-2. Di **Akun → Akses asisten AI**, buat token dan pilih **Claude**. Salin alamat `https://<domain>/api/mcp?key=<token>`.
+2. Di **Akun → Akses asisten AI**, pilih **Claude**, buat kuncinya, lalu salin alamat `https://<domain>/api/mcp?key=<token>`.
 3. Di claude.ai buka **Customize → Connectors → Add custom connector**, tempel alamat itu, lalu pilih **No sign in**. Konektor juga tersedia di aplikasi HP dan desktop.
 4. Untuk Claude Code, daftarkan alamat yang sama:
 
@@ -205,7 +204,7 @@ Server MCP hanya memegang token agen. Kata sandi dan cookie kampus tetap berada 
    claude mcp add --transport http --scope user biruscraper "https://<domain>/api/mcp?key=<token>"
    ```
 
-Alamat konektor berisi token, jadi perlakukan seperti kata sandi. Jika bocor, cabut atau ganti token dari menu Akun.
+Alamat konektor berisi token, jadi perlakukan seperti kata sandi. Jika bocor, cabut atau ganti kunci aplikasi itu dari menu Akun.
 
 Untuk menjaga akun SIAKAD, setiap pembacaan instruksi atau lampiran yang baru membutuhkan login kampus dan dibatasi **10 per 10 menit per akun** (HTTP 429 dengan `Retry-After`). Hasil bacaan disimpan sementara: instruksi 30 menit, teks lampiran 1 hari, dan dihapus setelah 7 hari. Bacaan dari cache tidak menghitung batas. Batas ini berlaku untuk server lokal dan konektor jarak jauh.
 
