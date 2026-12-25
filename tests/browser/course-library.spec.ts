@@ -50,6 +50,26 @@ test('materi kelas mengikuti urutan topik dan menemukan instruksi di halaman ter
   await expect(page.getByText('Belum ada isi yang bisa dibuka', { exact: false })).toBeVisible();
   await expect(course).toHaveCount(0);
 });
+test('topik Materi terlipat, kecuali yang masih punya tugas belum dikirim', async ({ page }) => {
+  const now = '2026-12-02T01:00:00Z';
+  const data: Snapshot = {
+    account: { connection: 'connected', sync: 'complete', last_complete_at: now, last_attempt_at: now },
+    courses: [{ course_key: 'moodle:10', name: 'Basis Data', state: 'complete', checked_at: now, last_complete_at: now }],
+    assignments: [{ id: '3', course_key: 'moodle:10', title: 'Tugas 3', submission: 'not_submitted', due_at: null, due_text: null, grading_text: null, checked_at: now }],
+  };
+  const entry = (id: string, kind: string, title: string) => ({ id, kind, title, href: null, hints: [], embedded: [] });
+  await page.route('**/api/member', route => route.fulfill({ json: data }));
+  await page.route('**/api/course-content?*', route => route.fulfill({ json: { sections: ['1', '2', '3'].map(n => ({ id: n, title: 'Pertemuan ' + n, href: null, hints: [], embedded: [],
+    items: [entry('1' + n, 'resource', 'Modul ' + n), entry(n, 'assign', 'Tugas ' + n)] })) } }));
+  await page.goto('/?view=materi');
+  const course = page.getByRole('region', { name: 'Basis Data' });
+  await expect(course.getByText('Modul 3')).toBeVisible();
+  await expect(course.locator('summary').nth(2)).toContainText('1 belum dikirim');
+  await expect(course.getByText('Modul 1')).toBeHidden();
+  await course.getByText('Pertemuan 1').click();
+  await expect(course.getByText('Modul 1')).toBeVisible();
+});
+
 test('setiap halaman punya URL sendiri sehingga tautan dan tombol kembali bekerja', async ({ page }) => {
   const now = '2026-12-02T01:00:00Z';
   const data: Snapshot = {

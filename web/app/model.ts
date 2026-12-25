@@ -34,7 +34,6 @@ const dayMs = 24 * 60 * minuteMs;
 const wibOffset = 7 * 60 * minuteMs;
 const wibDay = (ms: number) => Math.floor((ms + wibOffset) / dayMs);
 export const wibDate = (ms: number) => new Date(wibDay(ms) * dayMs).toISOString().slice(0, 10);
-export const weekdays = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 
 const wibWeekday = (day: number) => (new Date(day * dayMs).getUTCDay() + 6) % 7 + 1;
 const clockTime = (day: number, hhmm: string) => {
@@ -46,6 +45,18 @@ export function todayMeetings(meetings: WeeklySchedule['meetings'], now: number)
   const today = wibDay(now);
   return meetings.filter(meeting => meeting.weekday === wibWeekday(today))
     .map(meeting => ({ meeting, start: clockTime(today, meeting.starts_at), end: clockTime(today, meeting.ends_at) }));
+}
+
+// The next seven days in order, starting today. Days without classes are left out, except today.
+export function weekAhead(meetings: WeeklySchedule['meetings'], now: number) {
+  const today = wibDay(now);
+  return [0, 1, 2, 3, 4, 5, 6].map(daysAway => {
+    const day = today + daysAway;
+    return { daysAway, at: day * dayMs - wibOffset, date: new Date(day * dayMs).toISOString().slice(0, 10),
+      meetings: meetings.filter(meeting => meeting.weekday === wibWeekday(day))
+        .map(meeting => ({ meeting, start: clockTime(day, meeting.starts_at), end: clockTime(day, meeting.ends_at) }))
+        .sort((a, b) => a.start - b.start) };
+  }).filter(day => day.daysAway === 0 || day.meetings.length > 0);
 }
 
 export function countdown(ms: number) {

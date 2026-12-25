@@ -46,7 +46,7 @@ Server tetap memperbarui data walaupun browser ditutup, selama pemilik akun meng
 | 📝 **Tugas Moodle** | Semua *Assignment* semester aktif, diurutkan berdasarkan tenggat, lengkap dengan status pengumpulan dan tombol **Buka di LMS**. |
 | ✅ **Tandai selesai** | Untuk tugas yang dikumpulkan di luar Moodle. Tahan tombolnya di detail tugas; tugas pindah ke **Selesai** dan tidak diingatkan lagi. Moodle tidak berubah, dan tandanya bisa dibatalkan. |
 | ⏱️ **Kuis Moodle** | Jam buka dan tutup (WIB), status percobaan, serta riwayat kuis yang sudah tutup. |
-| 📅 **Jadwal kuliah** | Jadwal mingguan dari SIAKAD dan panel **Kuliah berikutnya**. |
+| 📅 **Jadwal kuliah** | Halaman **Jadwal** menampilkan kuliah tujuh hari ke depan dari SIAKAD, mulai hari ini. Kuliah hari ini juga muncul di **Agenda**. |
 | 🗓️ **Kalender akademik** | Periode UTS, UAS, remedial, libur, dan daftar ulang sesuai kalender resmi Polinema. |
 | 📊 **Presensi dan KRS** | Rekap alpa, izin, dan sakit per mata kuliah, serta periode cetak KRS. |
 | 🔄 **Sinkronisasi otomatis** | Opsional dan bisa dicabut kapan saja. Data terakhir tetap tampil beserta waktu pemeriksaannya. |

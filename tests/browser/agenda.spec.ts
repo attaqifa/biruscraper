@@ -279,7 +279,7 @@ test('kalender akademik memakai tanggal resmi dan menyertakan kedua semester', a
   const data: Snapshot = { account: { connection: 'connected', sync: 'complete', last_attempt_at: null, last_complete_at: null },
     courses: [], assignments: [] };
   await page.route('**/api/member', route => route.fulfill({ json: data }));
-  await page.goto('/');
+  await page.goto('/?view=jadwal');
   const panel = page.getByRole('region', { name: 'Kalender akademik' });
   const overview = panel.locator('.academic-calendar-overview');
   await expect(overview).toContainText('Tahun akademik 2026/2027');
@@ -328,7 +328,10 @@ test('agenda kuis menampilkan WIB, tautan Moodle, dan riwayat yang bisa dibuka',
   await page.route('**/api/member', route => route.fulfill({ json: data }));
   await page.goto('/');
   const panel = page.getByRole('region', { name: 'Tugas dan kuis' });
-  await expect(page.getByText('2 tenggat hari ini.', { exact: true })).toBeVisible();
+  const counts = page.getByRole('group', { name: 'Ringkasan tenggat' });
+  await expect(counts.getByRole('button', { name: '2 Hari ini' })).toBeVisible();
+  await expect(counts.getByRole('button', { name: '0 Lewat tenggat' })).toBeDisabled();
+  await expect(counts.getByRole('button', { name: '1 7 hari ke depan' })).toBeVisible(); // The quiz that opens tomorrow.
   await expect(panel.getByText('Sedang dikerjakan')).toBeVisible();
   await expect(panel.getByText('Belum dibuka')).toBeVisible();
   await expect(panel.getByText('Status belum diketahui')).toHaveCount(0);
@@ -411,25 +414,30 @@ test('kuliah hari ini tampil di timeline beserta revisi dan status data terakhir
   await expect(web).toContainText('Mulai 1 jam lagi');
   await expect(today.locator('.meeting').filter({ hasText: 'Algoritma' })).toContainText('Selesai');
   await expect(today.locator('.timeline > li')).toHaveText([/Algoritma/, /Sekarang 08[.:]00 WIB/, /Pemrograman Web/]);
-  const weekPanel = page.getByRole('region', { name: 'Jadwal mingguan' });
+  await page.screenshot({ path: info.outputPath('schedule.png'), fullPage: true });
+
+  // The whole week has its own page, starting today.
+  await today.getByRole('link', { name: 'Lihat jadwal kuliah' }).click();
+  await expect(page).toHaveURL(/\?view=jadwal$/);
+  await expect(page).toHaveTitle('Jadwal kuliah · Biruscraper');
+  const weekPanel = page.getByRole('region', { name: 'Jadwal 7 hari' });
   await expect(weekPanel.getByRole('link', { name: 'Buka jadwal di SIAKAD' })).toHaveAttribute('href',
     'https://siakad.polinema.ac.id/mahasiswa/jadwal/index/gm/akademik');
-  await page.screenshot({ path: info.outputPath('schedule.png'), fullPage: true });
-  await weekPanel.getByText('Lihat jadwal mingguan').click();
-  await expect(weekPanel.getByText('Kelas UJI-1 · 2026/2027 Ganjil')).toBeVisible();
-  await expect(weekPanel.getByText('Algoritma')).toBeVisible();
-  await expect(weekPanel.getByText('Basis Data')).toBeVisible();
+  await expect(page.getByText('Kelas UJI-1 · 2026/2027 Ganjil')).toBeVisible();
+  await expect(weekPanel.getByRole('heading')).toHaveText(['Hari ini Senin, 30 November', 'Jumat 4 Desember']);
+  await expect(weekPanel.getByRole('listitem')).toHaveText([/Selesai\s*Algoritma/, /Lab A\s*Pemrograman Web/, /Basis Data/]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: info.outputPath('schedule-expanded.png'), fullPage: true });
 
   week.meetings[1] = meeting(1, '10:30', '12:00', 'Pemrograman Web', 'MK02', 'Lab B');
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await expect(web).toContainText('10:30–12:00 WIB');
-  await expect(today.getByText('Lab A')).toHaveCount(0);
-  await expect(weekPanel.locator('li').filter({ hasText: 'Pemrograman Web' })).toHaveCount(1);
-
+  await expect(weekPanel.getByRole('listitem').filter({ hasText: 'Pemrograman Web' })).toHaveText(/10:30–12:00 WIB\s*Lab B/);
   schedule.failed = true;
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(weekPanel.getByText('Pembaruan jadwal gagal.', { exact: false })).toBeVisible();
+
+  await page.getByRole('navigation', { name: 'Menu utama' }).getByRole('link', { name: 'Agenda' }).click();
+  await expect(web).toContainText('Lab B');
   await expect(today.getByText('Pembaruan jadwal gagal.', { exact: false })).toBeVisible();
   await expect(web).toContainText('10:30–12:00 WIB');
 });
@@ -479,7 +487,8 @@ test('masuk, periksa tugas, perbarui, putuskan koneksi dan keluar', async ({ pag
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Masuk dengan SIAKAD' }).click();
   await expect(page.getByRole('heading', { name: 'Hari ini' })).toBeVisible();
-  await expect(page.getByText('1 lewat tenggat dan belum dikirim, 1 tenggat hari ini, dan 2 dalam 7 hari ke depan.')).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Ringkasan tenggat' }).getByRole('button')).toHaveText([/1\s*Lewat tenggat/, /1\s*Hari ini/, /2\s*7 hari ke depan/]);
+  await expect(page.getByRole('button', { name: 'Latihan himpunan' })).toBeVisible(); // Slipped two days ago, so the list is open.
   // The nearest deadline appears once: in its card, not again under "Hari ini".
   await expect(page.getByRole('button', { name: 'Praktikum struktur data' })).toHaveCount(1);
   await expect(page.getByRole('region', { name: 'Tenggat terdekat' })).toContainText('Praktikum struktur data');
