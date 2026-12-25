@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowUpRight, Download } from 'lucide-react';
 import { saveDownload } from './download';
+import { MarkDone, type MarkTask } from './mark-done';
 import { stamp, type Task } from './model';
 
 type Attachment = { id: string; name: string };
@@ -21,7 +22,7 @@ async function assignmentRequest(id: string, signal?: AbortSignal, file?: string
 
 export const gradeLabel = (text: string) => ({ 'not graded': 'Belum dinilai', graded: 'Sudah dinilai' })[text.toLowerCase()] ?? text;
 
-export function TaskDetail({ task, href, openSettings }: { task: Task; href: string; openSettings?: () => void }) {
+export function TaskDetail({ task, href, mark, openSettings }: { task: Task; href: string; mark: MarkTask; openSettings?: () => void }) {
   const [detail, setDetail] = useState<Detail>();
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
@@ -54,6 +55,7 @@ export function TaskDetail({ task, href, openSettings }: { task: Task; href: str
   return <div className="task-detail">
     <div className="task-detail-source"><a href={href} target="_blank" rel="noreferrer">Buka di Moodle <ArrowUpRight aria-hidden="true" size={14}/></a>
       <small>Diperiksa {stamp(task.checked_at)}</small></div>
+    <MarkDone task={task} mark={mark}/>
     {!!facts.length && <p>{facts.join(' · ')}</p>}
     {openSettings ? <><p>Hubungkan akun SIAKAD untuk membaca instruksi dan mengunduh lampiran.</p>
       <button type="button" onClick={openSettings}>Buka pengaturan akun</button></> :

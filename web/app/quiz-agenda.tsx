@@ -1,4 +1,4 @@
-import type { AgendaQuiz, Task } from './model';
+import { isDone, taskStatus, type AgendaQuiz, type Task } from './model';
 
 const availabilityLabels = { upcoming: 'Belum dibuka', open: 'Sedang dibuka', closed: 'Sudah ditutup', unknown: 'Akses perlu dicek' };
 
@@ -16,9 +16,10 @@ export function quizActivity(quiz: AgendaQuiz, now: number) {
 }
 
 export function taskActivity(task: Task) {
+  const status = taskStatus(task);
   return {
-    kind: 'task' as const, source: task, status: task.submission, due_at: task.due_at, due_text: task.due_text,
-    timing: 'Tenggat', archived: task.submission === 'submitted',
+    kind: 'task' as const, source: task, status, due_at: task.due_at, due_text: task.due_text,
+    timing: 'Tenggat', archived: isDone(status),
   };
 }
 

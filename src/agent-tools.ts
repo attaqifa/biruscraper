@@ -22,19 +22,20 @@ export function agentServer(call: AgentCall, { local }: { local: boolean }) {
 
   server.registerTool('list_agenda', {
     title: 'Daftar tugas',
-    description: 'Daftar tugas Moodle semester berjalan dari Biruscraper: id, mata kuliah, judul, status pengumpulan, dan tenggat. Hanya baca.',
-    inputSchema: { pending_only: z.boolean().optional().describe('Hanya tugas yang belum dikumpulkan atau masih draf') },
+    description: 'Daftar tugas Moodle semester berjalan dari Biruscraper: id, mata kuliah, judul, status pengumpulan, dan tenggat. marked_done berarti anggota menandai tugas selesai di luar Moodle; anggap sudah beres. Hanya baca.',
+    inputSchema: { pending_only: z.boolean().optional().describe('Hanya tugas yang belum dikumpulkan atau masih draf, tanpa yang sudah ditandai selesai') },
     annotations: { readOnlyHint: true, openWorldHint: true },
   }, async ({ pending_only }) => {
     try {
       const data = await call({ op: 'agenda' }) as { connection: string; lastCompleteAt: string | null;
         courses: { courseKey: string; name: string }[];
-        assignments: { id: string; courseKey: string; title: string; submission: string; status: string; due: string | null }[] };
+        assignments: { id: string; courseKey: string; title: string; submission: string; status: string; due: string | null; markedAt?: string | null }[] };
       const names = new Map(data.courses.map(course => [course.courseKey, course.name]));
       const rows = data.assignments
-        .filter(task => !pending_only || task.submission === 'not_submitted' || task.submission === 'draft')
+        .filter(task => !pending_only || (!task.markedAt && (task.submission === 'not_submitted' || task.submission === 'draft')))
         .map(task => ({ id: task.id, course: names.get(task.courseKey) ?? task.courseKey, title: task.title,
-          submission: task.submission, status: task.status, due: task.due }));
+          submission: task.submission, status: task.status, due: task.due,
+          marked_done: !!task.markedAt }));
       const courses = data.courses.flatMap(course => {
         const id = /^moodle:([1-9]\d{0,19})$/.exec(course.courseKey)?.[1];
         return id ? [{ course_id: id, name: course.name }] : [];

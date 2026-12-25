@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, BookOpen, ChevronDown, ClipboardList, Download, FileText, Folder, Link2, Search } from 'lucide-react';
 import type { CourseSection, Material, MaterialDetail, TaskHint } from '../../src/course-content.ts';
 import type { MaterialScan } from '../../src/material-tasks.ts';
-import { type Snapshot, type Task, countdown, courseTones, stamp, submissionLabels } from './model';
+import { type Snapshot, type Task, countdown, courseTones, isDone, stamp, statusLabels, taskStatus } from './model';
 import { CourseDot } from './course-dot';
+import type { MarkTask } from './mark-done';
 import { TaskDetail } from './task-detail';
 import { saveDownload } from './download';
 
@@ -113,17 +114,18 @@ function OpenMaterial({ course, entry }: { course: string; entry: Material }) {
 // Same status chip and under-24h countdown as the agenda, so a task reads alike in both places.
 function TaskState({ task }: { task: Task }) {
   const left = task.due_at ? Date.parse(task.due_at) - Date.now() : NaN;
-  const soon = task.submission !== 'submitted' && left > 0 && left < 86_400_000;
-  const open = task.submission === 'not_submitted' || task.submission === 'draft';
+  const status = taskStatus(task);
+  const soon = !isDone(status) && left > 0 && left < 86_400_000;
+  const open = status === 'not_submitted' || status === 'draft';
   const urgent = soon && open;
   return <div className="material-task">
     {(task.due_at || task.due_text) && <small className={urgent ? 'urgent' : undefined}>
       Tenggat {task.due_at ? stamp(task.due_at) : task.due_text}{soon && ' · ' + countdown(left)}</small>}
-    <span className={'status ' + task.submission + (open && left <= 0 ? ' late' : urgent ? ' soon' : '')}>{submissionLabels[task.submission]}</span>
+    <span className={'status ' + status + (open && left <= 0 ? ' late' : urgent ? ' soon' : '')}>{statusLabels[status]}</span>
   </div>;
 }
 
-function MaterialRow({ entry, course, task }: { entry: Material; course: string; task?: Task }) {
+function MaterialRow({ entry, course, task, mark }: { entry: Material; course: string; task?: Task; mark: MarkTask }) {
   const [open, setOpen] = useState(false);
   const Icon = icons[entry.kind];
   const expandable = !!entry.href && (entry.kind === 'folder' || entry.kind === 'page' || !!task);
@@ -143,12 +145,12 @@ function MaterialRow({ entry, course, task }: { entry: Material; course: string;
       {expandable && <button type="button" className="task-more" aria-expanded={open} onClick={() => setOpen(!open)}>
         {task ? 'Detail tugas' : entry.kind === 'folder' ? 'Lihat file folder' : 'Cek tugas dan lampiran'} <ChevronDown size={14} aria-hidden="true"/>
       </button>}
-      {open && entry.href && (task ? <TaskDetail task={task} href={entry.href}/> : <OpenMaterial course={course} entry={entry}/>)}
+      {open && entry.href && (task ? <TaskDetail task={task} href={entry.href} mark={mark}/> : <OpenMaterial course={course} entry={entry}/>)}
     </div>
   </li>;
 }
 
-function CourseContents({ id, title, tone, tasks }: { id: string; title: string; tone?: number; tasks: Task[] }) {
+function CourseContents({ id, title, tone, tasks, mark }: { id: string; title: string; tone?: number; tasks: Task[]; mark: MarkTask }) {
   const { data, error, retry } = useLibraryData<{ sections: CourseSection[] }>(id);
   const byId = new Map(tasks.map(task => [task.id, task]));
   const courseUrl = `https://lmsslc.polinema.ac.id/course/view.php?id=${id}`;
@@ -161,7 +163,7 @@ function CourseContents({ id, title, tone, tasks }: { id: string; title: string;
       data.sections.length ? <div className="course-body"><div>{data.sections.map((section, index) => <section className="material-section" id={'topik-' + index} key={section.id}>
         <h3>{section.title}</h3>
         <Evidence hints={section.hints} embedded={section.embedded}/>
-        {!!section.items.length && <ol className="material-list">{section.items.map(entry => <MaterialRow entry={entry} course={id} key={entry.id}
+        {!!section.items.length && <ol className="material-list">{section.items.map(entry => <MaterialRow entry={entry} course={id} key={entry.id} mark={mark}
           task={entry.kind === 'assign' ? byId.get(entry.id) : undefined}/>)}</ol>}
         {section.href && <a className="material-source" href={section.href} target="_blank" rel="noreferrer">Buka topik di Moodle <ArrowUpRight size={15} aria-hidden="true"/></a>}
       </section>)}</div>
@@ -171,13 +173,13 @@ function CourseContents({ id, title, tone, tasks }: { id: string; title: string;
   </section>;
 }
 
-export function CourseLibrary({ snapshot, openSettings }: { snapshot: Snapshot; openSettings: () => void }) {
+export function CourseLibrary({ snapshot, mark, openSettings }: { snapshot: Snapshot; mark: MarkTask; openSettings: () => void }) {
   // The chosen course lives in the URL (?course=…) so a shared or reloaded link reopens it.
   const [selected, setSelected] = useState(() => 'moodle:' + new URLSearchParams(location.search).get('course'));
   const courses = snapshot.courses.filter(course => /^moodle:[1-9]\d{0,19}$/.test(course.course_key));
   const course = courses.find(entry => entry.course_key === selected) ?? courses[0];
   const tones = courseTones(snapshot.courses);
-  const unsent = (key: string) => snapshot.assignments.filter(task => task.course_key === key && task.submission === 'not_submitted').length;
+  const unsent = (key: string) => snapshot.assignments.filter(task => task.course_key === key && taskStatus(task) === 'not_submitted').length;
   function choose(key: string) {
     setSelected(key);
     const url = new URL(location.href);
@@ -195,7 +197,7 @@ export function CourseLibrary({ snapshot, openSettings }: { snapshot: Snapshot; 
           aria-pressed={entry === course} onClick={() => choose(entry.course_key)}>
           <span><CourseDot tone={tones.key(entry.course_key)}/>{entry.name}</span>{count > 0 && <small>{count} belum dikirim</small>}</button>; })}
       </div>
-      <CourseContents key={course.course_key} id={course.course_key.slice(7)} title={course.name} tone={tones.key(course.course_key)}
+      <CourseContents key={course.course_key} id={course.course_key.slice(7)} title={course.name} tone={tones.key(course.course_key)} mark={mark}
         tasks={snapshot.assignments.filter(task => task.course_key === course.course_key)}/>
     </> : <p className="library-feedback">Mata kuliah yang tertaut ke Moodle muncul setelah sinkronisasi agenda.</p>}
   </div>;

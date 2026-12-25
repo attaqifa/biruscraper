@@ -7,12 +7,15 @@ import type { CompensationCheck } from '../../src/compensation.ts';
 // One status vocabulary for tasks and quizzes: chips, filters, and the course library all read from here.
 export const statusLabels = {
   submitted: 'Sudah dikirim', not_submitted: 'Belum dikirim', draft: 'Draf', in_progress: 'Sedang dikerjakan', unknown: 'Status belum diketahui',
+  marked: 'Ditandai selesai',
 };
-export const submissionLabels = {
-  submitted: statusLabels.submitted, not_submitted: statusLabels.not_submitted, draft: statusLabels.draft, unknown: statusLabels.unknown,
-};
-export type Task = { id: string; course_key: string; title: string; submission: keyof typeof submissionLabels;
-  grading_text: string | null; due_text: string | null; due_at?: string | null; checked_at: string };
+// `submission` is what Moodle says; `marked_at` is the member's own tick for work handed in elsewhere.
+export type Task = { id: string; course_key: string; title: string; submission: 'submitted' | 'not_submitted' | 'draft' | 'unknown';
+  grading_text: string | null; due_text: string | null; due_at?: string | null; checked_at: string; marked_at?: string | null };
+// Moodle wins once it reports a submission; until then the member's tick counts as done.
+export const taskStatus = (task: Pick<Task, 'submission' | 'marked_at'>) =>
+  task.marked_at && task.submission !== 'submitted' ? 'marked' as const : task.submission;
+export const isDone = (status: string) => status === 'submitted' || status === 'marked';
 export type Course = { course_key: string; name: string; state: 'complete' | 'partial' | 'failed' | 'unlinked';
   checked_at: string; last_complete_at: string | null; quiz_scan_complete?: boolean | null };
 export type Snapshot = { account: { connection: 'connected' | 'reconnect' | 'disconnected';

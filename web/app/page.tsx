@@ -177,6 +177,7 @@ export default function Page() {
     } });
   const disabled = busy || (working && !workerFailed);
   const refresh = () => action({ action: 'refresh' });
+  const mark = (id: string, done: boolean) => action({ action: 'mark', id, done });
   return <><a href="#main" className="skip">Langsung ke konten</a><header className="top"><div className="wrap top-inner"><Brand/>
     {snapshot && <nav aria-label="Menu utama">
       <a {...tab('agenda')}><CalendarDays aria-hidden="true"/>Agenda</a>
@@ -208,10 +209,10 @@ export default function Page() {
           <ThemeSetting/>
           <section className="setting-exit"><LogOut size={20} aria-hidden="true"/><ConfirmAction label="Keluar" question="Keluar dari perangkat ini?" confirm="Ya, keluar" busy={busy}
             detail="Untuk membuka agenda lagi, masuk dengan akun SIAKAD." run={() => action({ action: 'logout' })}/></section></section> :
-        <>{warning}{view === 'materials' ? <CourseLibrary snapshot={snapshot} openSettings={() => navigate('settings')}/>
+        <>{warning}{view === 'materials' ? <CourseLibrary snapshot={snapshot} mark={mark} openSettings={() => navigate('settings')}/>
           : view === 'academics'
           ? <Academics snapshot={snapshot} openSettings={() => navigate('settings')} refresh={refresh} disabled={disabled} busy={busy}
             retry={workerFailed} toggleCompensation={(term, title, done) => action({ action: 'compensation', term, title, done })}/>
-          : <Agenda data={snapshot} openSettings={() => navigate('settings')} refresh={refresh} disabled={disabled} retry={workerFailed}/>}</>}
+          : <Agenda data={snapshot} mark={mark} openSettings={() => navigate('settings')} refresh={refresh} disabled={disabled} retry={workerFailed}/>}</>}
     </main></>;
 }
