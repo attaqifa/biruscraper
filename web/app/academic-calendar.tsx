@@ -9,6 +9,10 @@ const events = calendar.groups.flatMap(({ label, events }) => events.map(event =
 const semesters = calendar.groups.filter(group => group.kind === 'semester');
 const holidays = calendar.groups.find(group => group.kind === 'holidays');
 
+// What the calendar says about one day (holiday, exam week, semester break), so a weekly timetable never misleads.
+export const calendarNote = (day: string) => events.filter(event => event.starts_on <= day && event.ends_on >= day
+  && !event.title.startsWith('Daftar ulang')).map(event => event.title).join(' · ');
+
 function EventDates({ event }: { event: CalendarEvent }) {
   const ends = <time dateTime={event.ends_on}>{date.format(new Date(event.ends_on))}</time>;
   if (event.starts_on === event.ends_on) return ends;

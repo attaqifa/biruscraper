@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { SIAKAD } from '../src/campus.ts';
 import { parseSchedule } from '../src/schedule.ts';
-import { countdown, nextMeeting, todayMeetings } from '../web/app/model.ts';
+import { countdown, nextMeeting, todayMeetings, weekAhead } from '../web/app/model.ts';
 
 const url = new URL(SIAKAD + '/mahasiswa/jadwal/index/gm/akademik/first_load/yes');
 const row = (day: string, time: string, code = 'MK01', title = 'Rekayasa Perangkat Lunak', link = '#') => '<tr>'
@@ -48,6 +48,15 @@ test('kuliah hari ini memakai tanggal WIB walau masih hari sebelumnya di UTC', (
   assert.equal(new Date(first.start).toISOString(), '2026-11-29T17:30:00.000Z');
   assert.equal(new Date(first.end).toISOString(), '2026-11-29T19:00:00.000Z');
   assert.deepEqual(todayMeetings(meetings, Date.parse('2026-11-29T16:59:00Z')), []);
+});
+
+test('jadwal tujuh hari mulai dari hari ini, melewati hari kosong, dan mengikuti tanggal WIB', () => {
+  const meeting = (weekday: number, starts_at: string) => ({ weekday, starts_at, ends_at: '23:00', code: 'MK', title: weekday + ' ' + starts_at, room: null, lecturer: null, link: null });
+  const meetings = [meeting(1, '07:00'), meeting(4, '13:00'), meeting(4, '07:00'), meeting(2, '07:00')];
+  const week = weekAhead(meetings, Date.parse('2026-12-01T17:30:00Z')); // Wednesday 2 December, 00.30 WIB
+  assert.deepEqual(week.map(day => [day.daysAway, day.date, day.meetings.map(({ meeting }) => meeting.title)]), [
+    [0, '2026-12-02', []], [1, '2026-12-03', ['4 07:00', '4 13:00']], [5, '2026-12-07', ['1 07:00']], [6, '2026-12-08', ['2 07:00']]]);
+  assert.equal(week[1].meetings[0].start, Date.parse('2026-12-03T00:00:00Z'));
 });
 
 test('hitung mundur dibulatkan ke menit dan jam', () => {

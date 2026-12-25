@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from 'react';
-import { ArrowRight, BookMarked, CalendarDays, ChevronDown, Eye, EyeOff, GraduationCap, LockKeyhole, LogOut, School, Settings2 } from 'lucide-react';
+import { ArrowRight, BookMarked, CalendarDays, ChevronDown, Eye, EyeOff, GraduationCap, ListTodo, LockKeyhole, LogOut, School, Settings2 } from 'lucide-react';
 import { AgentAccess } from './agent-access';
 import { Agenda } from './agenda';
 import { Academics } from './academics';
@@ -10,6 +10,7 @@ import { CourseLibrary } from './course-library';
 import { SettingRow } from './setting-row';
 import { TelegramReminders } from './telegram-reminders';
 import { ThemeSetting } from './theme-setting';
+import { SchedulePage } from './weekly-schedule';
 import { type Snapshot } from './model';
 
 class ApiError extends Error {
@@ -28,14 +29,14 @@ async function request(path: string, input?: object) {
 const message = (e: unknown) => e instanceof ApiError ? e.message : 'Koneksi terputus. Periksa jaringan lalu coba lagi.';
 
 // Each view has its own URL (?view=…) so the back button and shared links land on the right page.
-type View = 'agenda' | 'materials' | 'academics' | 'settings';
-const slugs: Record<View, string> = { agenda: '', materials: 'materi', academics: 'akademik', settings: 'akun' };
+type View = 'agenda' | 'schedule' | 'materials' | 'academics' | 'settings';
+const slugs: Record<View, string> = { agenda: '', schedule: 'jadwal', materials: 'materi', academics: 'akademik', settings: 'akun' };
 const viewFromUrl = () => {
   const slug = new URLSearchParams(location.search).get('view');
   return (Object.keys(slugs) as View[]).find(view => slug && slugs[view] === slug) ?? 'agenda';
 };
 const viewUrl = (view: View) => slugs[view] ? '?view=' + slugs[view] : location.pathname;
-const titles: Record<View, string> = { agenda: 'Agenda', materials: 'Materi & tugas', academics: 'Akademik', settings: 'Akun' };
+const titles: Record<View, string> = { agenda: 'Agenda', schedule: 'Jadwal kuliah', materials: 'Materi & tugas', academics: 'Akademik', settings: 'Akun' };
 
 function Brand() {
   // Agenda rows: the dotted top row is the nearest deadline, later rows fade. Same drawing as icon.svg.
@@ -168,6 +169,7 @@ export default function Page() {
   function navigate(next: View) {
     setView(next);
     if (next !== viewFromUrl()) history.pushState(null, '', viewUrl(next));
+    window.scrollTo(0, 0); // A page opened from halfway down another one must still start at its heading.
   }
   // Menu items are real links (open in a new tab, copy address); a plain click switches the page in place.
   const tab = (id: View) => ({ href: viewUrl(id), 'aria-current': view === id ? 'page' as const : undefined,
@@ -180,7 +182,8 @@ export default function Page() {
   const mark = (id: string, done: boolean) => action({ action: 'mark', id, done });
   return <><a href="#main" className="skip">Langsung ke konten</a><header className="top"><div className="wrap top-inner"><Brand/>
     {snapshot && <nav aria-label="Menu utama">
-      <a {...tab('agenda')}><CalendarDays aria-hidden="true"/>Agenda</a>
+      <a {...tab('agenda')}><ListTodo aria-hidden="true"/>Agenda</a>
+      <a {...tab('schedule')}><CalendarDays aria-hidden="true"/>Jadwal</a>
       <a {...tab('materials')}><BookMarked aria-hidden="true"/>Materi</a>
       <a {...tab('academics')}><GraduationCap aria-hidden="true"/>Akademik</a>
       <a {...tab('settings')}><Settings2 aria-hidden="true"/>Akun</a></nav>}
@@ -210,9 +213,11 @@ export default function Page() {
           <section className="setting-exit"><LogOut size={20} aria-hidden="true"/><ConfirmAction label="Keluar" question="Keluar dari perangkat ini?" confirm="Ya, keluar" busy={busy}
             detail="Untuk membuka agenda lagi, masuk dengan akun SIAKAD." run={() => action({ action: 'logout' })}/></section></section> :
         <>{warning}{view === 'materials' ? <CourseLibrary snapshot={snapshot} mark={mark} openSettings={() => navigate('settings')}/>
+          : view === 'schedule' ? <SchedulePage snapshot={snapshot} openSettings={() => navigate('settings')}/>
           : view === 'academics'
           ? <Academics snapshot={snapshot} openSettings={() => navigate('settings')} refresh={refresh} disabled={disabled} busy={busy}
             retry={workerFailed} toggleCompensation={(term, title, done) => action({ action: 'compensation', term, title, done })}/>
-          : <Agenda data={snapshot} mark={mark} openSettings={() => navigate('settings')} refresh={refresh} disabled={disabled} retry={workerFailed}/>}</>}
+          : <Agenda data={snapshot} mark={mark} openSettings={() => navigate('settings')} refresh={refresh} disabled={disabled} retry={workerFailed}
+            scheduleLink={tab('schedule')}/>}</>}
     </main></>;
 }

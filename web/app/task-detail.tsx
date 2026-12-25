@@ -51,12 +51,12 @@ export function TaskDetail({ task, href, mark, openSettings }: { task: Task; hre
     }
   }
 
-  const facts = [task.due_at && 'Tenggat ' + stamp(task.due_at), task.grading_text && gradeLabel(task.grading_text)].filter(Boolean);
+  const facts = [task.due_at && 'Tenggat ' + stamp(task.due_at), task.grading_text && gradeLabel(task.grading_text),
+    'Diperiksa ' + stamp(task.checked_at)].filter(Boolean);
   return <div className="task-detail">
     <div className="task-detail-source"><a href={href} target="_blank" rel="noreferrer">Buka di Moodle <ArrowUpRight aria-hidden="true" size={14}/></a>
-      <small>Diperiksa {stamp(task.checked_at)}</small></div>
-    <MarkDone task={task} mark={mark}/>
-    {!!facts.length && <p>{facts.join(' · ')}</p>}
+      <MarkDone task={task} mark={mark}/></div>
+    <p>{facts.join(' · ')}</p>
     {openSettings ? <><p>Hubungkan akun SIAKAD untuk membaca instruksi dan mengunduh lampiran.</p>
       <button type="button" onClick={openSettings}>Buka pengaturan akun</button></> :
       error ? <><p role="alert">{error}</p><button type="button" onClick={() => { setError(''); setRetry(retry + 1); }}>Coba lagi</button></> :

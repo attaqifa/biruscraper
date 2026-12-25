@@ -1,14 +1,15 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState, type AnchorHTMLAttributes, type ReactNode } from 'react';
 import { ArrowUpRight, BookOpen, ChevronDown, CircleAlert, Clock3, RefreshCw, Search } from 'lucide-react';
 import { countdown, courseTones, group, groups, isDone, stamp, statusLabels, todayMeetings, wibDate, type Snapshot } from './model';
-import { MeetingRow, ScheduleDetails, ScheduleNote } from './weekly-schedule';
+import { MeetingRow, ScheduleNote } from './weekly-schedule';
 import { CourseDot } from './course-dot';
 import { quizActivity, taskActivity, type Activity } from './quiz-agenda';
-import { AcademicCalendar } from './academic-calendar';
+import { calendarNote } from './academic-calendar';
 import type { MarkTask } from './mark-done';
 import { gradeLabel, TaskDetail } from './task-detail';
+import { useNow } from './use-now';
 
 const states = { complete: 'Sudah diperiksa', partial: 'Terbaca sebagian', failed: 'Belum berhasil diperiksa', unlinked: 'LMS belum tertaut' };
 const syncLabels = { idle: 'Menunggu pembaruan pertama', queued: 'Menunggu giliran', running: 'Sedang membaca kelas', complete: 'Pembaruan selesai', partial: 'Sebagian data tertunda', failed: 'Pembaruan terhenti' };
@@ -16,7 +17,6 @@ const hours = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', hour:
 const day = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'long', weekday: 'long' });
 const shortDay = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'short', day: 'numeric', month: 'short' });
 const longDay = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', year: 'numeric' });
-const listing = new Intl.ListFormat('id-ID');
 const dayMs = 86_400_000;
 const moodleHref = (item: Activity) => 'https://lmsslc.polinema.ac.id/mod/' + (item.kind === 'task' ? 'assign' : 'quiz') + '/view.php?id=' + encodeURIComponent(item.source.id);
 
@@ -103,13 +103,33 @@ function NextUp({ item, course, tone, now, mark, openSettings }: ItemProps) {
     </div></section>;
 }
 
-export function Agenda({ data, mark, openSettings, refresh, disabled, retry }: { data: Snapshot; mark: MarkTask; openSettings: () => void; refresh: () => void; disabled: boolean; retry: boolean }) {
+// Work that slipped this week opens by itself; older leftovers stay folded so they never push today off the screen.
+// The choice is made once: marking a task done must not fold the list under the student's finger.
+function Overdue({ items, now, children }: { items: Activity[]; now: number; children: ReactNode }) {
+  const [recent] = useState(() => items.some(item => item.status !== 'unknown' && now - Date.parse(item.due_at!) < 7 * dayMs));
+  const unsent = items.filter(item => item.status === 'not_submitted').length;
+  return <details id="lewat-tenggat" className="overdue" open={recent}><summary>{groups[0]}<span>{items.length}</span>
+    {unsent > 0 && unsent < items.length && <small>{unsent} belum dikirim</small>}<ChevronDown size={16} aria-hidden="true"/></summary>
+    <div className="overdue-body">{items.some(item => item.kind === 'task') && <p>Sudah dikumpulkan di luar Moodle? Buka tugasnya, lalu tahan tombol Tandai selesai.</p>}
+      <ul className="rows">{children}</ul></div></details>;
+}
+
+// Counts double as shortcuts: each one jumps to its part of the list.
+function jump(id: string) {
+  requestAnimationFrame(() => {
+    const target = document.getElementById(id) ?? document.getElementById('next-heading');
+    if (target instanceof HTMLDetailsElement) target.open = true;
+    target?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  });
+}
+
+export function Agenda({ data, mark, openSettings, refresh, disabled, retry, scheduleLink }: { data: Snapshot; mark: MarkTask; openSettings: () => void;
+  refresh: () => void; disabled: boolean; retry: boolean; scheduleLink: AnchorHTMLAttributes<HTMLAnchorElement> }) {
   const [all, setAll] = useState(false);
   const [query, search] = useState('');
   const [course, filterCourse] = useState('');
   const [status, filterStatus] = useState('');
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => { const tick = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(tick); }, []);
+  const now = useNow();
   const { account, courses } = data;
   const names = new Map(courses.map(c => [c.course_key, c.name]));
   const tones = courseTones(courses);
@@ -118,13 +138,14 @@ export function Agenda({ data, mark, openSettings, refresh, disabled, retry }: {
   const started = !!account.last_complete_at || courses.some(c => c.state === 'complete');
   const affected = courses.filter(c => c.state !== 'complete' || c.quiz_scan_complete === false);
   const activities: Activity[] = [...data.assignments.map(taskActivity), ...(data.quizzes ?? []).map(q => quizActivity(q, now))];
-  const selected = activities.filter(item => !course || item.source.course_key === course);
-  const unknown = selected.filter(item => item.kind === 'task' && item.status === 'unknown').length;
-  const filtered = selected.filter(item => all
-    ? (!status || item.status === status || (status === 'unverified_task' && item.kind === 'task' && item.status === 'unknown'))
+  const unknown = activities.filter(item => item.kind === 'task' && item.status === 'unknown').length;
+  // The filters belong to "Semua aktivitas"; the daily list always shows everything that still needs a look.
+  // That daily list starts at the nearest deadline; the full history starts at the newest, so September is not on top in December.
+  const dueAt = (item: Activity) => item.due_at ? Date.parse(item.due_at) : all ? -Infinity : Infinity;
+  const filtered = activities.filter(item => all
+    ? (!course || item.source.course_key === course) && (!status || item.status === status || (status === 'unverified_task' && item.kind === 'task' && item.status === 'unknown'))
       && item.source.title.toLocaleLowerCase('id').includes(query.trim().toLocaleLowerCase('id'))
-    : !item.archived).sort((a, b) => (a.due_at ? Date.parse(a.due_at) : Infinity) - (b.due_at ? Date.parse(b.due_at) : Infinity)
-      || a.source.title.localeCompare(b.source.title, 'id'));
+    : !item.archived).sort((a, b) => (all ? dueAt(b) - dueAt(a) : dueAt(a) - dueAt(b)) || a.source.title.localeCompare(b.source.title, 'id'));
   const attemptStart = account.last_attempt_at ? Date.parse(account.last_attempt_at) : null;
   const completed = account.sync === 'running' && attemptStart !== null
     ? courses.filter(c => c.state === 'complete' && Date.parse(c.checked_at) >= attemptStart).length : 0;
@@ -137,7 +158,7 @@ export function Agenda({ data, mark, openSettings, refresh, disabled, retry }: {
   const reset = () => { filterCourse(''); filterStatus(''); search(''); };
 
   // Today's timeline: classes and today's deadlines in time order, split by a "now" marker.
-  const meetings = !all && !course && data.schedule?.week ? todayMeetings(data.schedule.week.meetings, now) : [];
+  const meetings = !all && data.schedule?.week ? todayMeetings(data.schedule.week.meetings, now) : [];
   const todayItems = all ? [] : listed.filter(item => group(item, now) === 1);
   const entries = [
     ...meetings.map(({ meeting, start, end }, n) => ({ at: start, node: <MeetingRow key={'meeting-' + n + '-' + meeting.code}
@@ -145,15 +166,19 @@ export function Agenda({ data, mark, openSettings, refresh, disabled, retry }: {
     ...todayItems.map(item => ({ at: Date.parse(item.due_at!), node: row(item) })),
   ].sort((a, b) => a.at - b.at);
   const past = entries.filter(entry => entry.at <= now).length;
-  const summary = [meetings.length && meetings.length + ' kuliah', todayItems.length && todayItems.length + ' aktivitas'].filter(Boolean).join(' · ');
-  const other = next && group(next, now) === 1 ? 'tenggat lain' : 'tenggat';
-  const today = !all && (todayItems.length > 0 || (!course && (started || !!data.schedule))) &&
-    <section key="today" className="day-group today" aria-labelledby="today-heading">
+  const nextIsToday = !!next && group(next, now) === 1;
+  const other = nextIsToday ? 'tenggat lain' : 'tenggat';
+  const summary = [meetings.length && meetings.length + ' kuliah', todayItems.length && todayItems.length + ' ' + other].filter(Boolean).join(' · ');
+  const occasion = calendarNote(wibDate(now));
+  const today = !all && (todayItems.length > 0 || started || !!data.schedule) &&
+    <section id="hari-ini" className="day-group today" aria-labelledby="today-heading">
       <div className="today-head"><h2 id="today-heading">Hari ini</h2>{summary && <p>{summary}</p>}</div>
+      {occasion && <p className="occasion">{occasion}</p>}
       {entries.length ? <ol className="rows timeline">{entries.slice(0, past).map(entry => entry.node)}
         <li className="now-line">Sekarang {hours.format(now)} WIB</li>{entries.slice(past).map(entry => entry.node)}</ol>
-        : <p className="today-empty">{'Tidak ada ' + (course ? other + ' hari ini untuk mata kuliah ini.' : 'kuliah atau ' + other + ' hari ini.')}</p>}
-      {!course && <ScheduleNote schedule={data.schedule} now={now} connected={connected} working={working} tones={tones}/>}
+        : <p className="today-empty">Tidak ada kuliah atau {other} hari ini.</p>}
+      <ScheduleNote schedule={data.schedule} now={now} connected={connected} working={working} tones={tones}/>
+      <a className="schedule-link" {...scheduleLink}>Lihat jadwal kuliah</a>
     </section>;
 
   const empty = <div className="empty"><BookOpen/><h2>{all ? 'Tidak ada aktivitas yang cocok' : !started ? connected ? 'Menunggu data tugas' : 'Agenda masih kosong' : 'Tidak ada aktivitas tertunda pada data yang terbaca'}</h2>
@@ -170,52 +195,55 @@ export function Agenda({ data, mark, openSettings, refresh, disabled, retry }: {
   // A task the member just marked stays too, whatever its deadline, so the mark is easy to undo.
   const markedAt = (item: Activity) => item.status === 'marked' && item.kind === 'task' && item.source.marked_at ? Date.parse(item.source.marked_at) : -Infinity;
   const dueTime = (item: Activity) => item.due_at ? Date.parse(item.due_at) : Number.MAX_SAFE_INTEGER;
-  const sent = all ? [] : selected.filter(item => isDone(item.status) && (markedAt(item) > now - 7 * dayMs
+  const sent = all ? [] : activities.filter(item => isDone(item.status) && (markedAt(item) > now - 7 * dayMs
     || (dueTime(item) > now - dayMs && dueTime(item) - now < 7 * dayMs))).sort((a, b) => dueTime(a) - dueTime(b));
-  // The whole agenda in one sentence, independent of the filters below it.
-  const open = activities.filter(item => !item.archived && item.timing !== 'Buka');
+  // The whole agenda at a glance. A quiz that has yet to open counts too, so each number matches its list below.
+  const open = activities.filter(item => !item.archived);
   const due = (n: number) => open.filter(item => group(item, now) === n).length;
   const late = open.filter(item => item.status !== 'unknown' && group(item, now) === 0).length;
-  const brief = listing.format([late && late + ' lewat tenggat dan belum dikirim', due(1) && due(1) + ' tenggat hari ini',
-    due(2) && due(2) + ' dalam 7 hari ke depan'].filter(part => typeof part === 'string'))
-    || 'Tidak ada tenggat sampai 7 hari ke depan' + (warn || unknown > 0 ? ' pada data yang terbaca' : '');
+  const counts = [
+    { count: late, label: groups[0], target: 'lewat-tenggat' },
+    { count: due(1), label: groups[1], target: nextIsToday && !todayItems.length ? 'next-heading' : 'hari-ini' },
+    { count: due(2), label: groups[2], target: 'tujuh-hari' },
+  ];
+  const section = (n: number) => {
+    const items = listed.filter(item => group(item, now) === n);
+    if (!items.length) return null;
+    return n === 0 ? <Overdue items={items} now={now}>{items.map(row)}</Overdue>
+      : <section key={n} id={n === 2 ? 'tujuh-hari' : undefined} className="day-group"><h2>{groups[n]}<span>{items.length}</span></h2><ul className="rows">{items.map(row)}</ul></section>;
+  };
 
   return <div className="agenda">
     <div className="page-heading agenda-heading"><h1>Agenda saya</h1>
-      <button className={connected ? 'agenda-refresh' : 'primary'} disabled={disabled && connected} onClick={connected ? refresh : openSettings}>{connected ? <RefreshCw size={16}/> : <BookOpen size={16}/>}
+      <button className={connected ? 'agenda-refresh' + (retry ? ' retry' : working ? ' busy' : '') : 'primary'} disabled={disabled && connected} onClick={connected ? refresh : openSettings}>{connected ? <RefreshCw size={16}/> : <BookOpen size={16}/>}
         <span>{connected ? retry ? 'Coba perbarui lagi' : working ? 'Memperbarui…' : 'Perbarui sekarang' : account.connection === 'reconnect' ? 'Hubungkan kembali' : 'Aktifkan sinkronisasi'}</span></button>
-      {started && <p className="agenda-brief">{brief}.</p>}
       <p>{day.format(now)} · {account.last_complete_at ? 'Diperbarui ' + timeLabel(account.last_complete_at, now) : 'Belum ada pembaruan tugas lengkap.'}
         {syncNote && ' · '}<span role="status" className={'agenda-sync' + (warn && !working ? ' warn' : '')}>{syncNote && <>{warn && !working
           ? <CircleAlert size={15} aria-hidden="true"/> : <Clock3 size={15} aria-hidden="true"/>}{syncNote}</>}</span></p>
+      {started && (counts.some(({ count }) => count > 0) ? <div className="agenda-counts" role="group" aria-label="Ringkasan tenggat">
+        {counts.map(({ count, label, target }) => <button key={target} type="button" disabled={!count} className={target === 'lewat-tenggat' ? 'late' : undefined}
+          onClick={() => { setAll(false); jump(target); }}><strong>{count}</strong> <span>{label}</span></button>)}</div>
+        : <p className="agenda-brief">Tidak ada tenggat sampai 7 hari ke depan{warn || unknown > 0 ? ' pada data yang terbaca' : ''}.</p>)}
     </div>
-    <div className="workspace">
-      <section className="list-pane" aria-label="Tugas dan kuis"><div className="tabs">
-      <button aria-pressed={!all} onClick={() => setAll(false)}>Perlu dicek</button><button aria-pressed={all} onClick={() => setAll(true)}>Semua aktivitas <span>{selected.length}</span></button></div>
-      <div className="agenda-filters">
+    <section className="list-pane" aria-label="Tugas dan kuis"><div className="tabs">
+      <button aria-pressed={!all} onClick={() => setAll(false)}>Perlu dicek</button><button aria-pressed={all} onClick={() => setAll(true)}>Semua aktivitas <span>{activities.length}</span></button></div>
+      {all ? <><div className="agenda-filters">
+        <label className="search"><Search size={17}/><input aria-label="Cari judul aktivitas" value={query} onChange={e => search(e.target.value)} placeholder="Cari judul aktivitas"/></label>
         <select aria-label="Filter mata kuliah" value={course} onChange={e => filterCourse(e.target.value)}><option value="">Semua mata kuliah</option>{courses.map(c => <option key={c.course_key} value={c.course_key}>{c.name}</option>)}</select>
-        {all && <><label className="search"><Search size={17}/><input aria-label="Cari judul aktivitas" value={query} onChange={e => search(e.target.value)} placeholder="Cari judul aktivitas"/></label>
         <select aria-label="Filter status pengumpulan" value={status} onChange={e => filterStatus(e.target.value)}><option value="">Semua status</option>
           {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          <option value="unverified_task">Tugas yang perlu diverifikasi</option></select></>}
-        {!all && unknown > 0 && <button className="verify-summary" onClick={() => { setAll(true); search(''); filterStatus('unverified_task'); }}>Status {unknown} tugas belum diketahui</button>}
-      </div>
-      {all ? filtered.length ? <ul className="rows">{filtered.map(row)}</ul> : empty : <>{next && <NextUp key={next.kind + '-' + next.source.id} {...itemProps(next)}/>}{groups.map((label, n) => {
-        if (n === 1) return today || null;
-        const items = listed.filter(item => group(item, now) === n);
-        if (!items.length) return null;
-        const heading = <>{label}<span>{items.length}</span></>;
-        const unsent = items.filter(item => item.status === 'not_submitted').length;
-        return n === 0 ? <details key={label} className="overdue" open={unsent > 0}><summary>{heading}{unsent > 0 && unsent < items.length && <small>{unsent} belum dikirim</small>}<ChevronDown size={16} aria-hidden="true"/></summary><ul className="rows">{items.map(row)}</ul></details> :
-          <section key={label} className="day-group"><h2>{heading}</h2><ul className="rows">{items.map(row)}</ul></section>;
-      })}{!filtered.length && empty}
+          <option value="unverified_task">Tugas yang perlu diverifikasi</option></select>
+      </div>{filtered.length ? <ul className="rows">{filtered.map(row)}</ul> : empty}</> : <div className={'agenda-columns' + (today ? ' with-today' : '')}>
+      <div className="agenda-first">{next && <NextUp key={next.kind + '-' + next.source.id} {...itemProps(next)}/>}{section(0)}</div>
+      {today}
+      <div className="agenda-later">{[2, 3, 4, 5].map(section)}{!filtered.length && empty}
+      {unknown > 0 && <button className="verify-summary" onClick={() => { setAll(true); reset(); filterStatus('unverified_task'); }}>Status {unknown} tugas belum diketahui</button>}
       {!!sent.length && <details className="fold sent-group"><summary><h2>Selesai</h2><span>{sent.length}</span><ChevronDown size={16} aria-hidden="true"/></summary>
-        <p>Dikirim di Moodle atau kamu tandai sendiri. Yang lebih lama ada di Semua aktivitas.</p><ul className="rows">{sent.map(row)}</ul></details>}</>}
-    </section><aside className="agenda-reference" aria-label="Referensi akademik">
-      <ScheduleDetails schedule={data.schedule} tones={tones}/><AcademicCalendar now={now}/>
+        <p>Dikirim di Moodle atau kamu tandai sendiri. Yang lebih lama ada di Semua aktivitas.</p><ul className="rows">{sent.map(row)}</ul></details>}
       {!!courses.length && <details className="fold course-checks" open={affected.length > 0}><summary><h2>Pemeriksaan Moodle</h2>
         <small>{affected.length ? affected.length + ' kelas belum lengkap' : courses.length + ' kelas lengkap'}</small><ChevronDown size={16} aria-hidden="true"/></summary><ul className="courses">{courses.map(c => <li key={c.course_key}>
         <strong><CourseDot tone={tones.key(c.course_key)}/>{c.name}</strong><small>{states[c.state]} · {timeLabel(c.checked_at, now)}</small>{c.quiz_scan_complete === false && <small>Pemeriksaan kuis belum lengkap</small>}
         {c.state !== 'complete' && c.last_complete_at && <small>Terakhir lengkap {stamp(c.last_complete_at)}</small>}</li>)}</ul></details>}
-    </aside></div></div>;
+      </div></div>}
+    </section></div>;
 }

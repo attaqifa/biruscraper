@@ -28,22 +28,32 @@ async function open(page: Page) {
   await page.goto('/');
   return { data, sent, server };
 }
-const holdButton = (page: Page) => page.getByRole('button', { name: 'Tahan untuk tandai selesai' });
+// Its deadline is 20 days old, so the overdue list waits folded; the count above the agenda opens it.
+async function openTask(page: Page) {
+  const task = page.getByRole('button', { name: 'Laporan kertas' });
+  await expect(page.locator('.overdue > summary')).toContainText('Lewat tenggat');
+  await expect(task).toBeHidden();
+  await page.getByRole('button', { name: '1 Lewat tenggat' }).click();
+  await task.click();
+}
+const holdButton = (page: Page) => page.getByRole('button', { name: /^(Tandai selesai|Tahan sebentar)$/ });
 
 test('menahan tombol menandai tugas selesai, mengetuk tidak, dan tandanya bisa dibatalkan', async ({ page }, info) => {
   const { sent } = await open(page);
   const panel = page.getByRole('region', { name: 'Tugas dan kuis' });
-  await expect(page.getByText('1 lewat tenggat dan belum dikirim.', { exact: true })).toBeVisible();
-  await panel.getByRole('button', { name: 'Laporan kertas' }).click();
+  await openTask(page);
+  await expect(holdButton(page)).toHaveText('Tandai selesai');
+  await panel.screenshot({ path: info.outputPath('before.png') });
   await holdButton(page).click();
+  await expect(holdButton(page)).toHaveText('Tahan sebentar');
   await holdButton(page).click({ delay: 300 });
   await page.waitForTimeout(900);
   expect(sent).toEqual([]);
-  await panel.screenshot({ path: info.outputPath('before.png') });
+  await panel.screenshot({ path: info.outputPath('tapped.png') });
 
   await holdButton(page).click({ delay: 1200 });
   await expect(panel.locator('.overdue')).toHaveCount(0);
-  await expect(page.getByText('1 lewat tenggat')).toHaveCount(0);
+  await expect(page.getByText('Tidak ada tenggat sampai 7 hari ke depan.', { exact: true })).toBeVisible();
   expect(sent).toEqual([{ action: 'mark', id: '1', done: true }]);
   const done = panel.locator('.sent-group');
   await done.getByRole('heading', { name: 'Selesai' }).click();
@@ -57,6 +67,7 @@ test('menahan tombol menandai tugas selesai, mengetuk tidak, dan tandanya bisa d
   await panel.screenshot({ path: info.outputPath('after.png') });
 
   await done.getByRole('button', { name: 'Batalkan tanda selesai' }).click();
+  await panel.locator('.overdue > summary').click();
   await expect(panel.locator('.overdue').getByText('Belum dikirim', { exact: true })).toBeVisible();
   expect(sent.at(-1)).toEqual({ action: 'mark', id: '1', done: false });
 });
@@ -64,7 +75,7 @@ test('menahan tombol menandai tugas selesai, mengetuk tidak, dan tandanya bisa d
 test('keyboard bisa menahan tombol dan kegagalan menyimpan diberitahukan di tempat', async ({ page }) => {
   const { sent, server } = await open(page);
   const panel = page.getByRole('region', { name: 'Tugas dan kuis' });
-  await panel.getByRole('button', { name: 'Laporan kertas' }).click();
+  await openTask(page);
   await holdButton(page).focus();
   await page.keyboard.press('Enter');
   await page.keyboard.press('Space');

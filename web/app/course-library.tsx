@@ -150,6 +150,23 @@ function MaterialRow({ entry, course, task, mark }: { entry: Material; course: s
   </li>;
 }
 
+// One topic, folded to its title. Topics with something to do open by themselves, so the page starts short but nothing due is hidden.
+function Topic({ section, course, tasks, alone, mark }: { section: CourseSection; course: string; tasks: Map<string, Task>; alone: boolean; mark: MarkTask }) {
+  const taskOf = (entry: Material) => entry.kind === 'assign' ? tasks.get(entry.id) : undefined;
+  const unsent = section.items.filter(entry => { const task = taskOf(entry); return task && taskStatus(task) === 'not_submitted'; }).length;
+  const hinted = [section, ...section.items].some(({ hints, embedded }) => hints.length > 0 || embedded.length > 0);
+  const [open] = useState(alone || unsent > 0); // Decided once: marking the last task done must not fold the topic mid-tap.
+  return <details className="material-section" open={open}>
+    <summary><h3>{section.title}</h3>{unsent > 0 ? <span className="status not_submitted">{unsent} belum dikirim</span>
+      : hinted ? <small>Ada instruksi tugas</small> : <small>{section.items.length ? section.items.length + ' isi' : 'Kosong'}</small>}
+      <ChevronDown size={16} aria-hidden="true"/></summary>
+    <Evidence hints={section.hints} embedded={section.embedded}/>
+    {!!section.items.length && <ol className="material-list">{section.items.map(entry => <MaterialRow entry={entry} course={course} key={entry.id} mark={mark}
+      task={taskOf(entry)}/>)}</ol>}
+    {section.href && <a className="material-source" href={section.href} target="_blank" rel="noreferrer">Buka topik di Moodle <ArrowUpRight size={15} aria-hidden="true"/></a>}
+  </details>;
+}
+
 function CourseContents({ id, title, tone, tasks, mark }: { id: string; title: string; tone?: number; tasks: Task[]; mark: MarkTask }) {
   const { data, error, retry } = useLibraryData<{ sections: CourseSection[] }>(id);
   const byId = new Map(tasks.map(task => [task.id, task]));
@@ -160,16 +177,8 @@ function CourseContents({ id, title, tone, tasks, mark }: { id: string; title: s
     {error ? <LoadProblem message={error} retry={retry}/> : !data ? <div className="topic-skeleton">
       <p className="library-feedback" role="status">Memuat daftar topik dari Moodle…</p>
       <div aria-hidden="true"><i/><i/><i/><i/></div></div> :
-      data.sections.length ? <div className="course-body"><div>{data.sections.map((section, index) => <section className="material-section" id={'topik-' + index} key={section.id}>
-        <h3>{section.title}</h3>
-        <Evidence hints={section.hints} embedded={section.embedded}/>
-        {!!section.items.length && <ol className="material-list">{section.items.map(entry => <MaterialRow entry={entry} course={id} key={entry.id} mark={mark}
-          task={entry.kind === 'assign' ? byId.get(entry.id) : undefined}/>)}</ol>}
-        {section.href && <a className="material-source" href={section.href} target="_blank" rel="noreferrer">Buka topik di Moodle <ArrowUpRight size={15} aria-hidden="true"/></a>}
-      </section>)}</div>
-        {data.sections.length > 1 && <nav className="topic-outline" aria-label="Daftar topik"><p>Daftar topik</p>
-          <ol>{data.sections.map((section, index) => <li key={section.id}><a href={'#topik-' + index}>{section.title}</a></li>)}</ol></nav>}
-      </div> : <p className="library-feedback">Belum ada isi yang bisa dibuka dari daftar topik kelas ini.</p>}
+      data.sections.length ? <div className="topics">{data.sections.map(section => <Topic key={section.id} section={section} course={id} tasks={byId}
+        alone={data.sections.length <= 2} mark={mark}/>)}</div> : <p className="library-feedback">Belum ada isi yang bisa dibuka dari daftar topik kelas ini.</p>}
   </section>;
 }
 
@@ -179,6 +188,9 @@ export function CourseLibrary({ snapshot, mark, openSettings }: { snapshot: Snap
   const courses = snapshot.courses.filter(course => /^moodle:[1-9]\d{0,19}$/.test(course.course_key));
   const course = courses.find(entry => entry.course_key === selected) ?? courses[0];
   const tones = courseTones(snapshot.courses);
+  // On phones the picker is one sideways-scrolling row, so bring the open course into view.
+  const picker = useRef<HTMLDivElement>(null);
+  useEffect(() => { picker.current?.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }, []);
   const unsent = (key: string) => snapshot.assignments.filter(task => task.course_key === key && taskStatus(task) === 'not_submitted').length;
   function choose(key: string) {
     setSelected(key);
@@ -188,11 +200,11 @@ export function CourseLibrary({ snapshot, mark, openSettings }: { snapshot: Snap
     history.replaceState(null, '', url);
   }
   return <div className="agenda course-library">
-    <div className="page-heading"><div><h1>Materi &amp; tugas</h1><p>Ikuti urutan topik Moodle dan cek instruksi tugas di dalam materi.</p></div></div>
+    <div className="page-heading"><h1>Materi &amp; tugas</h1></div>
     {snapshot.account.connection !== 'connected' ? <div className="library-feedback">
       <p>Hubungkan akun SIAKAD untuk melihat isi kelas.</p><button type="button" onClick={openSettings}>Buka pengaturan akun</button>
     </div> : course ? <>
-      <div className="library-picker" role="group" aria-label="Mata kuliah">
+      <div className="library-picker" ref={picker} role="group" aria-label="Mata kuliah">
         {courses.map(entry => { const count = unsent(entry.course_key); return <button key={entry.course_key} type="button"
           aria-pressed={entry === course} onClick={() => choose(entry.course_key)}>
           <span><CourseDot tone={tones.key(entry.course_key)}/>{entry.name}</span>{count > 0 && <small>{count} belum dikirim</small>}</button>; })}
