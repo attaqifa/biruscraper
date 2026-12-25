@@ -44,6 +44,7 @@ Server tetap memperbarui data walaupun browser ditutup, selama pemilik akun meng
 |---|---|
 | 🔐 **Login SIAKAD** | Masuk dengan NIM dan kata sandi kampus. Setiap akun hanya melihat datanya sendiri. |
 | 📝 **Tugas Moodle** | Semua *Assignment* semester aktif, diurutkan berdasarkan tenggat, lengkap dengan status pengumpulan dan tombol **Buka di LMS**. |
+| ✅ **Tandai selesai** | Untuk tugas yang dikumpulkan di luar Moodle. Tahan tombolnya di detail tugas; tugas pindah ke **Selesai** dan tidak diingatkan lagi. Moodle tidak berubah, dan tandanya bisa dibatalkan. |
 | ⏱️ **Kuis Moodle** | Jam buka dan tutup (WIB), status percobaan, serta riwayat kuis yang sudah tutup. |
 | 📅 **Jadwal kuliah** | Jadwal mingguan dari SIAKAD dan panel **Kuliah berikutnya**. |
 | 🗓️ **Kalender akademik** | Periode UTS, UAS, remedial, libur, dan daftar ulang sesuai kalender resmi Polinema. |
@@ -239,6 +240,8 @@ npm test
 npm run typecheck
 npm run test:ui
 ```
+
+Tanda selesai memerlukan [migrasi tanda tugas](supabase/migrations/20261225120000_task_marks.sql), diuji dengan [uji dua akun](tests/sql/task-marks.sql).
 
 Unit test memakai data sintetis. Uji SQL di [`tests/sql`](tests/sql) memeriksa isolasi data antaranggota, sesi, dan antrean. Jalankan pada PostgreSQL uji yang kosong sesuai urutan di [RANCANGAN.md](RANCANGAN.md).
 

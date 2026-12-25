@@ -481,3 +481,14 @@ p { text-wrap:pretty }
 .compensation-rule[open] summary svg { transform:rotate(180deg) }
 .grades .grade-alert { margin:0 0 24px }
 .choice small b { color:var(--ink); font-weight:650 }
+
+/* Tandai selesai: the fill shows how long to keep holding; letting go early empties it. */
+.status.marked { background:transparent; box-shadow:inset 0 0 0 1px var(--ok-ink); color:var(--ok-ink) }
+.mark-done { margin:6px 0 10px }
+.mark-done button { display:inline-flex; align-items:center; gap:8px; font-size:.88rem }
+.mark-done p { margin:6px 0 0; color:var(--danger); font-size:.85rem }
+.hold { position:relative; overflow:hidden; touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none }
+.hold::before { content:""; position:absolute; inset:0; background:var(--ok-bg); transform:scaleX(0); transform-origin:left; transition:transform .15s }
+.hold.holding::before { transform:scaleX(1); transition:transform .8s linear }
+.hold > * { position:relative }
+@media (max-width:600px) { .mark-done button { width:100%; justify-content:center; min-height:48px } }

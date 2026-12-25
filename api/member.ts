@@ -11,6 +11,7 @@ const inputs = {
   disconnect: ['action'],
   logout: ['action'],
   compensation: ['action', 'term', 'title', 'done'],
+  mark: ['action', 'id', 'done'],
 };
 const filled = (value: unknown, max: number) => typeof value === 'string' && value.trim() !== '' && value.length <= max;
 
@@ -52,6 +53,11 @@ export function memberApi(env: NodeJS.ProcessEnv, database: typeof fetch = fetch
         if (!filled(input.term, 60) || !filled(input.title, 200) || typeof input.done !== 'boolean') return reply(400);
         return await store.rpc<boolean>('compensation_check', { p_session_hash: hash, p_term: input.term,
           p_title: input.title, p_done: input.done }) ? reply(204) : reply(409, { error: 'Checklist kompen tidak dapat disimpan.' });
+      }
+      if (action === 'mark') {
+        if (typeof input.id !== 'string' || !/^[1-9]\d{0,19}$/.test(input.id) || typeof input.done !== 'boolean') return reply(400);
+        return await store.rpc<boolean>('task_mark', { p_session_hash: hash, p_assignment_id: input.id, p_done: input.done })
+          ? reply(204) : reply(409, { error: 'Tanda selesai tidak dapat disimpan.' });
       }
       if (action === 'refresh') {
         const result = await store.rpc<{ jobId: string | null } | null>('session_refresh', { p_session_hash: hash });

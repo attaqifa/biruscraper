@@ -7,7 +7,7 @@ import { ATTENDANCE_DATA_PATH, GRADES_DATA_PATH, MOODLE, SIAKAD, SPADA } from '.
 import { attendancePath, krsPath } from '../src/academics.ts';
 import { gradesPath } from '../src/grades.ts';
 import { credentialVault } from '../src/m3/credentials.ts';
-import { sessionHash } from '../src/m3/session.ts';
+import { createWebSession, sessionHash } from '../src/m3/session.ts';
 
 const owner = '00000000-0000-4000-a000-000000000001';
 const other = '00000000-0000-4000-a000-000000000002';
@@ -328,4 +328,24 @@ test('jadwal menyelesaikan pekerjaan pertama ketika claim berikutnya gagal', asy
 
   const result = await runScheduledSync({ ...env, BIRUS_M5_ENABLED: '1' }, database, campus.fetchCampus);
   assert.deepEqual(result, { enabled: true, outcomes: ['complete'], claimFailed: true });
+});
+
+test('tanda selesai memakai sesi pemilik dan menolak masukan yang tidak sah', async () => {
+  const calls: { name: string; body: object }[] = [];
+  let saved = true;
+  const api = memberApi(env, async (input, init) => {
+    calls.push({ name: new URL(String(input)).pathname.split('/').at(-1)!, body: JSON.parse(String(init?.body)) });
+    return Response.json(saved);
+  });
+  const session = createWebSession();
+  const cookie = session.cookie.split(';')[0];
+  assert.equal((await api(request({ action: 'mark', id: '42', done: true }))).status, 401);
+  for (const input of [{ id: '42' }, { id: 42, done: true }, { id: '0', done: true }, { id: '42', done: 'ya' }, { id: '42', done: true, user: 'x' }]) {
+    assert.equal((await api(request({ action: 'mark', ...input }, undefined, cookie))).status, 400);
+  }
+  assert.deepEqual(calls, []);
+  assert.equal((await api(request({ action: 'mark', id: '42', done: true }, undefined, cookie))).status, 204);
+  assert.deepEqual(calls, [{ name: 'birus_task_mark', body: { p_session_hash: session.hash, p_assignment_id: '42', p_done: true } }]);
+  saved = false;
+  assert.equal((await api(request({ action: 'mark', id: '42', done: false }, undefined, cookie))).status, 409);
 });

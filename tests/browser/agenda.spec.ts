@@ -349,9 +349,9 @@ test('agenda kuis menampilkan WIB, tautan Moodle, dan riwayat yang bisa dibuka',
   await page.screenshot({ path: info.outputPath('quizzes.png'), fullPage: true });
   // A submission whose deadline just passed stays visible as a confirmation, apart from the to-do groups.
   const sent = panel.locator('.sent-group');
-  await expect(sent.getByRole('heading', { name: /Sudah dikirim/ })).toBeVisible();
+  await expect(sent.getByRole('heading', { name: /Selesai/ })).toBeVisible();
   await expect(sent.getByRole('button', { name: 'Kuis normalisasi' })).toBeHidden();
-  await sent.getByRole('heading', { name: /Sudah dikirim/ }).click();
+  await sent.getByRole('heading', { name: /Selesai/ }).click();
   await sent.getByRole('button', { name: 'Kuis normalisasi' }).click();
   await expect(sent.getByText(/Diperiksa 30 Nov 2026, 08[.:]00 WIB/)).toBeVisible();
   await panel.getByRole('button', { name: 'Semua aktivitas' }).click();
@@ -364,7 +364,7 @@ test('agenda kuis menampilkan WIB, tautan Moodle, dan riwayat yang bisa dibuka',
   await panel.getByRole('button', { name: 'Perlu dicek' }).click();
   await expect(page.getByRole('status')).toContainText('Data belum lengkap untuk Basis Data');
   await expect(panel.locator('.day-group:not(.sent-group), .overdue').getByRole('button', { name: 'Kuis indeks dan kueri' })).toHaveCount(0);
-  await sent.getByRole('heading', { name: /Sudah dikirim/ }).click();
+  await sent.getByRole('heading', { name: /Selesai/ }).click();
   await expect(sent.getByRole('button', { name: 'Kuis indeks dan kueri' })).toBeVisible();
   await expect(page.getByText('Pemeriksaan kuis belum lengkap')).toBeVisible(); // problems open the folded check list
   await panel.getByRole('button', { name: 'Status 1 tugas belum diketahui' }).click();

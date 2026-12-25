@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import { ArrowUpRight, BookOpen, ChevronDown, CircleAlert, Clock3, RefreshCw, Search } from 'lucide-react';
-import { countdown, courseTones, group, groups, stamp, statusLabels, todayMeetings, wibDate, type Snapshot } from './model';
+import { countdown, courseTones, group, groups, isDone, stamp, statusLabels, todayMeetings, wibDate, type Snapshot } from './model';
 import { MeetingRow, ScheduleDetails, ScheduleNote } from './weekly-schedule';
 import { CourseDot } from './course-dot';
 import { quizActivity, taskActivity, type Activity } from './quiz-agenda';
 import { AcademicCalendar } from './academic-calendar';
+import type { MarkTask } from './mark-done';
 import { gradeLabel, TaskDetail } from './task-detail';
 
 const states = { complete: 'Sudah diperiksa', partial: 'Terbaca sebagian', failed: 'Belum berhasil diperiksa', unlinked: 'LMS belum tertaut' };
@@ -37,7 +38,7 @@ function dueLabel(iso: string, now: number) {
 function statusChip(item: Activity, now: number) {
   if (item.timing === 'Buka') return { className: 'status upcoming', label: 'Belum dibuka' };
   const left = item.due_at ? Date.parse(item.due_at) - now : NaN;
-  const open = !item.archived && item.status !== 'submitted' && item.status !== 'unknown';
+  const open = !item.archived && !isDone(item.status) && item.status !== 'unknown';
   return { className: 'status ' + item.status + (open && left <= 0 ? ' late' : open && left < dayMs ? ' soon' : ''), label: statusLabels[item.status] };
 }
 
@@ -49,9 +50,9 @@ function TitleToggle({ title, expanded, toggle }: { title: string; expanded: boo
     {words.length ? words.join(' ') + ' ' : ''}<span className="nowrap">{last}<ChevronDown size={14} aria-hidden="true"/></span></button>;
 }
 
-function ActivityDetail({ item, openSettings }: { item: Activity; openSettings?: () => void }) {
+function ActivityDetail({ item, mark, openSettings }: { item: Activity; mark: MarkTask; openSettings?: () => void }) {
   const href = moodleHref(item);
-  if (item.kind === 'task') return <TaskDetail task={item.source} href={href} openSettings={openSettings}/>;
+  if (item.kind === 'task') return <TaskDetail task={item.source} href={href} mark={mark} openSettings={openSettings}/>;
   const quiz = item.source;
   return <div className="task-detail">
     <div className="task-detail-source"><a href={href} target="_blank" rel="noreferrer">Buka di Moodle <ArrowUpRight size={14} aria-hidden="true"/></a>
@@ -61,17 +62,17 @@ function ActivityDetail({ item, openSettings }: { item: Activity; openSettings?:
     <p>Tutup · {quiz.closes_at ? stamp(quiz.closes_at) : quiz.closes_text ?? 'Waktu belum terbaca'}</p></div>;
 }
 
-type ItemProps = { item: Activity; course: string; tone?: number; now: number; openSettings?: () => void };
+type ItemProps = { item: Activity; course: string; tone?: number; now: number; mark: MarkTask; openSettings?: () => void };
 
 // A row answers four questions only: what, which course, when, and is it sent. The rest waits in the details.
-function ActivityRow({ item, course, tone, now, openSettings }: ItemProps) {
+function ActivityRow({ item, course, tone, now, mark, openSettings }: ItemProps) {
   const [expanded, setExpanded] = useState(false);
   const left = item.due_at ? Date.parse(item.due_at) - now : 0;
   const soon = !item.archived && item.timing !== 'Buka' && left > 0 && left < dayMs;
   const chip = statusChip(item, now);
   const urgent = soon && chip.className.endsWith(' soon');
   const grade = item.kind === 'task' ? item.source.grading_text : null;
-  return <li className={'task activity' + (item.status === 'submitted' ? ' done' : '')}>
+  return <li className={'task activity' + (isDone(item.status) ? ' done' : '')}>
     <div><TitleToggle title={item.source.title} expanded={expanded} toggle={() => setExpanded(!expanded)}/>
       <small><CourseDot tone={tone}/>{item.kind === 'quiz' && 'Kuis · '}{course}</small></div>
     <div className={'deadline' + (urgent ? ' urgent' : '')}>{item.due_at ? <>
@@ -82,12 +83,12 @@ function ActivityRow({ item, course, tone, now, openSettings }: ItemProps) {
       {grade && grade.toLowerCase() !== 'not graded' && <small>{gradeLabel(grade)}</small>}
       {item.kind === 'task' && item.status === 'unknown' && <a className="row-moodle" href={moodleHref(item)} target="_blank" rel="noreferrer"
         aria-label={'Cek ' + item.source.title + ' di Moodle'}>Cek di Moodle<ArrowUpRight size={13} aria-hidden="true"/></a>}</div>
-    {expanded && <ActivityDetail item={item} openSettings={openSettings}/>}
+    {expanded && <ActivityDetail item={item} mark={mark} openSettings={openSettings}/>}
   </li>;
 }
 
 // The one deadline to act on first. It is shown here only, not repeated in the groups below.
-function NextUp({ item, course, tone, now, openSettings }: ItemProps) {
+function NextUp({ item, course, tone, now, mark, openSettings }: ItemProps) {
   const [expanded, setExpanded] = useState(false);
   const left = Date.parse(item.due_at!) - now;
   return <section className="next-up" aria-labelledby="next-heading"><h2 id="next-heading">Tenggat terdekat</h2>
@@ -98,11 +99,11 @@ function NextUp({ item, course, tone, now, openSettings }: ItemProps) {
         <span>{left < dayMs ? countdown(left) : Math.floor(left / dayMs) + ' hari lagi'}</span>
         <span className={statusChip(item, now).className}>{statusLabels[item.status]}</span></p>
       <a className="primary next-open" href={moodleHref(item)} target="_blank" rel="noreferrer">Buka {item.kind === 'task' ? 'tugas' : 'kuis'} di Moodle <ArrowUpRight size={16} aria-hidden="true"/></a>
-      {expanded && <ActivityDetail item={item} openSettings={openSettings}/>}
+      {expanded && <ActivityDetail item={item} mark={mark} openSettings={openSettings}/>}
     </div></section>;
 }
 
-export function Agenda({ data, openSettings, refresh, disabled, retry }: { data: Snapshot; openSettings: () => void; refresh: () => void; disabled: boolean; retry: boolean }) {
+export function Agenda({ data, mark, openSettings, refresh, disabled, retry }: { data: Snapshot; mark: MarkTask; openSettings: () => void; refresh: () => void; disabled: boolean; retry: boolean }) {
   const [all, setAll] = useState(false);
   const [query, search] = useState('');
   const [course, filterCourse] = useState('');
@@ -127,7 +128,7 @@ export function Agenda({ data, openSettings, refresh, disabled, retry }: { data:
   const attemptStart = account.last_attempt_at ? Date.parse(account.last_attempt_at) : null;
   const completed = account.sync === 'running' && attemptStart !== null
     ? courses.filter(c => c.state === 'complete' && Date.parse(c.checked_at) >= attemptStart).length : 0;
-  const itemProps = (item: Activity) => ({ item, now, tone: tones.key(item.source.course_key),
+  const itemProps = (item: Activity) => ({ item, now, mark, tone: tones.key(item.source.course_key),
     course: names.get(item.source.course_key) ?? 'Mata kuliah', openSettings: connected ? undefined : openSettings });
   const row = (item: Activity) => <ActivityRow key={item.kind + '-' + item.source.id} {...itemProps(item)}/>;
   // `filtered` is already sorted by deadline, so the first open one is the nearest.
@@ -166,9 +167,11 @@ export function Agenda({ data, openSettings, refresh, disabled, retry }: { data:
     account.connection === 'reconnect' && 'Hubungkan kembali akun SIAKAD.',
   ].filter(Boolean).join(' ');
   // Recent submissions stay in view as a positive confirmation instead of silently dropping off the list.
-  const sent = all ? [] : selected.filter(item => item.status === 'submitted' && item.due_at
-    && Date.parse(item.due_at) > now - dayMs && Date.parse(item.due_at) - now < 7 * dayMs)
-    .sort((a, b) => Date.parse(a.due_at!) - Date.parse(b.due_at!));
+  // A task the member just marked stays too, whatever its deadline, so the mark is easy to undo.
+  const markedAt = (item: Activity) => item.status === 'marked' && item.kind === 'task' && item.source.marked_at ? Date.parse(item.source.marked_at) : -Infinity;
+  const dueTime = (item: Activity) => item.due_at ? Date.parse(item.due_at) : Number.MAX_SAFE_INTEGER;
+  const sent = all ? [] : selected.filter(item => isDone(item.status) && (markedAt(item) > now - 7 * dayMs
+    || (dueTime(item) > now - dayMs && dueTime(item) - now < 7 * dayMs))).sort((a, b) => dueTime(a) - dueTime(b));
   // The whole agenda in one sentence, independent of the filters below it.
   const open = activities.filter(item => !item.archived && item.timing !== 'Buka');
   const due = (n: number) => open.filter(item => group(item, now) === n).length;
@@ -206,8 +209,8 @@ export function Agenda({ data, openSettings, refresh, disabled, retry }: { data:
         return n === 0 ? <details key={label} className="overdue" open={unsent > 0}><summary>{heading}{unsent > 0 && unsent < items.length && <small>{unsent} belum dikirim</small>}<ChevronDown size={16} aria-hidden="true"/></summary><ul className="rows">{items.map(row)}</ul></details> :
           <section key={label} className="day-group"><h2>{heading}</h2><ul className="rows">{items.map(row)}</ul></section>;
       })}{!filtered.length && empty}
-      {!!sent.length && <details className="fold sent-group"><summary><h2>Sudah dikirim</h2><span>{sent.length}</span><ChevronDown size={16} aria-hidden="true"/></summary>
-        <p>Tenggat dalam 24 jam terakhir atau 7 hari ke depan, menurut pemeriksaan terakhir Moodle.</p><ul className="rows">{sent.map(row)}</ul></details>}</>}
+      {!!sent.length && <details className="fold sent-group"><summary><h2>Selesai</h2><span>{sent.length}</span><ChevronDown size={16} aria-hidden="true"/></summary>
+        <p>Dikirim di Moodle atau kamu tandai sendiri. Yang lebih lama ada di Semua aktivitas.</p><ul className="rows">{sent.map(row)}</ul></details>}</>}
     </section><aside className="agenda-reference" aria-label="Referensi akademik">
       <ScheduleDetails schedule={data.schedule} tones={tones}/><AcademicCalendar now={now}/>
       {!!courses.length && <details className="fold course-checks" open={affected.length > 0}><summary><h2>Pemeriksaan Moodle</h2>

@@ -185,3 +185,15 @@ test('MCP jarak jauh mencari materi tanpa tugas formal dan membaca file yang dit
   assert.ok(!campusCalls.some(url => url.includes('/mod/page/view.php?id=22')));
   assert.ok(db.calls.every(call => !JSON.stringify(call).includes(token)));
 });
+
+test('tugas yang ditandai selesai tidak ikut daftar tertunda', async () => {
+  const { token } = createAgentToken();
+  const task = { courseKey: 'moodle:10', submission: 'not_submitted', status: 'No attempt', due: null };
+  const db = database({ agent_snapshot: { connection: 'connected', lastCompleteAt: null, courses: [], assignments: [
+    { ...task, id: '1', title: 'Kertas', markedAt: '2026-12-25T01:00:00Z' }, { ...task, id: '2', title: 'Moodle', markedAt: null }] } });
+  const list = async (args: object) => JSON.parse((await (await mcpApi(env, db.transport, noCampus)(rpc('tools/call',
+    { name: 'list_agenda', arguments: args }, `?key=${token}`))).json()).result.content[0].text).assignments
+    .map((item: { id: string; marked_done: boolean }) => [item.id, item.marked_done]);
+  assert.deepEqual(await list({ pending_only: true }), [['2', false]]);
+  assert.deepEqual(await list({}), [['1', true], ['2', false]]);
+});
