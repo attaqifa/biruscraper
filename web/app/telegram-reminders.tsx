@@ -1,9 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Send } from 'lucide-react';
 import { ConfirmAction } from './confirm-action';
 import { stamp } from './model';
+import { SettingRow } from './setting-row';
 
 type Request = (path: string, input?: object) => Promise<any>;
 type Status = { linkedAt: string | null; bot: string | null };
@@ -51,8 +52,9 @@ export function TelegramReminders({ request, message }: { request: Request; mess
 
   if (status === 'off') return null;
   const bot = status?.bot ? '@' + status.bot : 'bot Biruscraper';
-  return <section><h2>Pengingat Telegram</h2>
-    <p>Terima pesan di Telegram 24 jam dan 3 jam sebelum tenggat tugas atau kuis yang belum kamu kirim. Pesan berisi judul, mata kuliah, tenggat, dan tautan Moodle. Biruscraper hanya menyimpan ID chat Telegram-mu.</p>
+  return <SettingRow icon={Send} title="Pengingat Telegram" on={!!status?.linkedAt} warn={!status && !!error}
+    status={!status ? error ? 'Status belum bisa diperiksa' : 'Memeriksa…' : status.linkedAt ? 'Terhubung' : 'Belum terhubung'}>
+    <p>Dapat pesan 24 jam dan 3 jam sebelum tenggat tugas atau kuis yang belum kamu kirim. Biruscraper hanya menyimpan ID chat Telegram-mu.</p>
     {error && <div role="alert" className="warning">{error}</div>}
     {!status ? <p role="status">Memeriksa status…</p> : status.linkedAt ? <>
       <p>Terhubung ke {bot} sejak {stamp(status.linkedAt)}. Ketik /stop di chat bot untuk berhenti dari Telegram.</p>
@@ -64,5 +66,5 @@ export function TelegramReminders({ request, message }: { request: Request; mess
         <button disabled={busy} onClick={() => check(true)}>Periksa status</button> <button disabled={busy} onClick={() => { setLink(null); setNotice(''); }}>Batal</button>
         {notice && <p role="status">{notice}</p>}</div> :
       <button disabled={busy} onClick={() => run('start')}>Hubungkan Telegram</button>}
-  </section>;
+  </SettingRow>;
 }

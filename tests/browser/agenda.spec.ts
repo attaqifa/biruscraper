@@ -65,8 +65,6 @@ test('Akademik menampilkan durasi presensi, periode cetak, dan data terakhir', a
   await expect(attendance.getByRole('row', { name: /Total/ })).toContainText('1:20');
   await expect(attendance.getByRole('link', { name: 'Buka presensi di SIAKAD' })).toHaveAttribute('href',
     'https://siakad.polinema.ac.id/mahasiswa/presensi/index/gm/akademik');
-  await expect(krs.getByText('Periode cetak')).toBeVisible();
-  await expect(krs.getByText('Sudah berakhir')).toBeVisible();
   // The active term's alpa is paid back next semester, so its kompen is twice the alpa. Durations read like SIAKAD without the trailing ":0".
   await expect(attendance.getByRole('row', { name: /Basis Data/ })).toContainText('1:40');
   await expect(attendance.getByRole('row', { name: /Basis Data/ })).not.toContainText(/JP|,\d/);
@@ -74,6 +72,14 @@ test('Akademik menampilkan durasi presensi, periode cetak, dan data terakhir', a
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   expect(await menu.evaluate(nav => nav.getBoundingClientRect().right <= document.documentElement.clientWidth - 10)).toBeTruthy();
   await page.screenshot({ path: info.outputPath('academics.png'), fullPage: true });
+
+  // One part at a time; the open tab is in the URL, so a reload keeps it.
+  await page.getByRole('button', { name: 'KRS' }).click();
+  await expect(attendance).toHaveCount(0);
+  await expect(krs.getByText('Periode cetak')).toBeVisible();
+  await page.reload();
+  await expect(krs.getByText('Sudah berakhir')).toBeVisible();
+  await page.getByRole('button', { name: /^Presensi/ }).click();
 
   data.academics!.attendance!.failed = true;
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -113,6 +119,7 @@ test('Presensi memilih semester dan menghitung kompen yang berlipat tiap semeste
   const owed = attendance.getByRole('status', { name: 'Kompen semester ini' });
   const picker = attendance.getByRole('combobox', { name: 'Semester' });
   await expect(picker).toHaveValue('2026/2027 Ganjil');
+  await expect(page.getByRole('button', { name: 'Presensi ada kompen belum lunas' })).toHaveAttribute('aria-pressed', 'true');
   // 0:50 × 4 (one semester late) + (1:40 + 0:50) × 2 = 3:20 + 5 (a zero remainder drops its ":0").
   await expect(owed).toContainText('Kompen yang harus dibayar semester ini: 8:20');
   await expect(owed).toContainText('Dari alpa 2025/2026 Ganjil: 3:20 (×4, telat 1 semester)');
@@ -157,6 +164,7 @@ test('Nilai dan IPK menampilkan grafik per semester, peringatan nilai E, simulas
   };
   await page.route('**/api/member', route => route.fulfill({ json: data }));
   await page.goto('/?view=akademik');
+  await page.getByRole('button', { name: 'Nilai ada nilai D atau E' }).click();
   const grades = page.getByRole('region', { name: 'Nilai dan IPK' });
 
   const summary = grades.locator('.grade-summary');
@@ -192,6 +200,9 @@ test('Nilai dan IPK menampilkan grafik per semester, peringatan nilai E, simulas
   expect(Math.max(...aligned.x)).toBeLessThan(2); // each IPK dot sits above its own term's column
   expect(aligned.y).toBeLessThan(2.5); // the first term's IPK equals its IPS, so the dot rides on its bar top
 
+  await grades.screenshot({ path: info.outputPath('grades-closed.png') });
+  await expect(grades.getByLabel('SKS yang akan diambil')).toBeHidden();
+  for (const name of ['Simulasi dan target IPK', 'Angka tiap semester', 'Sebaran nilai']) await grades.getByRole('heading', { name }).click();
   const table = grades.getByRole('table', { name: /IPS tiap semester/ });
   await expect(table.getByRole('row', { name: /2025\/2026 Genap/ })).toContainText('2,33');
   await expect(table.getByRole('row', { name: /2025\/2026 Genap/ })).toContainText('2,67');
@@ -317,7 +328,7 @@ test('agenda kuis menampilkan WIB, tautan Moodle, dan riwayat yang bisa dibuka',
   await page.route('**/api/member', route => route.fulfill({ json: data }));
   await page.goto('/');
   const panel = page.getByRole('region', { name: 'Tugas dan kuis' });
-  await expect(panel.getByText('Sedang dibuka')).toBeVisible();
+  await expect(page.getByText('2 tenggat hari ini.', { exact: true })).toBeVisible();
   await expect(panel.getByText('Sedang dikerjakan')).toBeVisible();
   await expect(panel.getByText('Belum dibuka')).toBeVisible();
   await expect(panel.getByText('Status belum diketahui')).toHaveCount(0);
@@ -325,11 +336,13 @@ test('agenda kuis menampilkan WIB, tautan Moodle, dan riwayat yang bisa dibuka',
   await panel.getByRole('button', { name: 'Kuis transaksi basis data' }).click();
   await expect(panel.getByText(/Tuesday, 1 December/)).toBeVisible();
   await panel.getByRole('button', { name: 'Kuis transaksi basis data' }).click();
-  await expect(panel.locator('time').first()).toHaveText(/08[.:]45 WIB/);
+  await expect(panel.locator('time').first()).toHaveText(/Hari ini 08[.:]45/);
   await expect(panel.getByText('45 menit lagi')).toBeVisible();
   await panel.getByRole('button', { name: 'Kuis indeks dan kueri' }).click();
   await expect(panel.getByRole('link', { name: 'Buka di Moodle' })).toHaveAttribute('href', 'https://lmsslc.polinema.ac.id/mod/quiz/view.php?id=1');
-  await expect(panel.getByRole('link', { name: 'Buka Kuis indeks dan kueri di Moodle' })).toHaveAttribute('href', 'https://lmsslc.polinema.ac.id/mod/quiz/view.php?id=1');
+  await expect(panel.getByText('Sedang dibuka')).toBeVisible();
+  await expect(panel.getByText(/30 Nov 2026, 08[.:]45 WIB/)).toBeVisible();
+  await expect(panel.getByRole('link', { name: 'Buka kuis di Moodle' })).toHaveAttribute('href', 'https://lmsslc.polinema.ac.id/mod/quiz/view.php?id=1');
   await panel.getByRole('button', { name: 'Kuis indeks dan kueri' }).click();
   await expect(page.getByRole('button', { name: 'Tugas normalisasi' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
@@ -337,8 +350,10 @@ test('agenda kuis menampilkan WIB, tautan Moodle, dan riwayat yang bisa dibuka',
   // A submission whose deadline just passed stays visible as a confirmation, apart from the to-do groups.
   const sent = panel.locator('.sent-group');
   await expect(sent.getByRole('heading', { name: /Sudah dikirim/ })).toBeVisible();
-  await expect(sent.getByRole('button', { name: 'Kuis normalisasi' })).toBeVisible();
-  await expect(sent.getByText('Diperiksa 08.00 WIB')).toBeVisible();
+  await expect(sent.getByRole('button', { name: 'Kuis normalisasi' })).toBeHidden();
+  await sent.getByRole('heading', { name: /Sudah dikirim/ }).click();
+  await sent.getByRole('button', { name: 'Kuis normalisasi' }).click();
+  await expect(sent.getByText(/Diperiksa 30 Nov 2026, 08[.:]00 WIB/)).toBeVisible();
   await panel.getByRole('button', { name: 'Semua aktivitas' }).click();
   await expect(panel.locator('.rows').getByText('Sudah dikirim')).toBeVisible();
 
@@ -349,7 +364,9 @@ test('agenda kuis menampilkan WIB, tautan Moodle, dan riwayat yang bisa dibuka',
   await panel.getByRole('button', { name: 'Perlu dicek' }).click();
   await expect(page.getByRole('status')).toContainText('Data belum lengkap untuk Basis Data');
   await expect(panel.locator('.day-group:not(.sent-group), .overdue').getByRole('button', { name: 'Kuis indeks dan kueri' })).toHaveCount(0);
+  await sent.getByRole('heading', { name: /Sudah dikirim/ }).click();
   await expect(sent.getByRole('button', { name: 'Kuis indeks dan kueri' })).toBeVisible();
+  await expect(page.getByText('Pemeriksaan kuis belum lengkap')).toBeVisible(); // problems open the folded check list
   await panel.getByRole('button', { name: 'Status 1 tugas belum diketahui' }).click();
   await expect(panel.locator('.activity-title')).toHaveText(['Tugas normalisasi']);
   await expect(panel.getByRole('link', { name: 'Cek Tugas normalisasi di Moodle' })).toHaveAttribute('href', /assign\/view\.php\?id=21$/);
@@ -362,6 +379,7 @@ test('riwayat kosong dan koneksi kedaluwarsa memberi tindakan yang sesuai', asyn
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Agenda masih kosong' })).toBeVisible();
   await page.getByRole('button', { name: 'Aktifkan sinkronisasi' }).click();
+  await expect(page.getByRole('button', { name: 'Hubungkan akun' })).toBeVisible();
   await expect(page.getByRole('checkbox')).not.toBeChecked();
   data.account.connection = 'reconnect';
   data.account.sync = 'failed';
@@ -454,13 +472,21 @@ test('masuk, periksa tugas, perbarui, putuskan koneksi dan keluar', async ({ pag
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Masuk dengan SIAKAD' })).toBeVisible();
   await page.screenshot({ path: info.outputPath('login.png'), fullPage: true });
+  await expect(page.getByText('Tanpa izin ini, agenda tidak akan terisi.', { exact: false })).toBeVisible();
   await page.getByRole('textbox', { name: 'NIM' }).fill('123456');
   await page.locator('input[name=password]').fill('contoh');
   await expect(page.getByRole('checkbox')).not.toBeChecked();
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Masuk dengan SIAKAD' }).click();
   await expect(page.getByRole('heading', { name: 'Hari ini' })).toBeVisible();
+  await expect(page.getByText('1 lewat tenggat dan belum dikirim, 1 tenggat hari ini, dan 2 dalam 7 hari ke depan.')).toBeVisible();
+  // The nearest deadline appears once: in its card, not again under "Hari ini".
+  await expect(page.getByRole('button', { name: 'Praktikum struktur data' })).toHaveCount(1);
+  await expect(page.getByRole('region', { name: 'Tenggat terdekat' })).toContainText('Praktikum struktur data');
+  await expect(page.getByText('Belum dinilai')).toHaveCount(0);
+  await expect(page.locator('time').filter({ hasText: /^Besok 17[.:]00$/ })).toBeVisible();
   await page.getByRole('button', { name: 'Praktikum struktur data' }).click();
+  await expect(page.getByText(/Tenggat 28 Nov 2026, 22[.:]00 WIB · Belum dinilai/)).toBeVisible();
   await expect(page.getByRole('link', { name: 'Buka di Moodle' })).toHaveAttribute('href', 'https://lmsslc.polinema.ac.id/mod/assign/view.php?id=1');
   await page.getByRole('button', { name: 'Praktikum struktur data' }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
@@ -477,6 +503,8 @@ test('masuk, periksa tugas, perbarui, putuskan koneksi dan keluar', async ({ pag
   await expect(page.getByRole('status')).toContainText('Sebagian data tertunda');
   expect(refreshes).toBe(1);
   await page.getByRole('link', { name: 'Akun', exact: true }).click();
+  await expect(page.getByText('Terhubung', { exact: true })).toBeVisible();
+  await page.getByRole('heading', { name: 'SIAKAD' }).click();
   await page.getByRole('button', { name: 'Putuskan koneksi', exact: true }).click();
   await page.getByRole('button', { name: 'Ya, putuskan koneksi' }).click();
   await expect(page.getByRole('button', { name: 'Hubungkan akun' })).toBeVisible();

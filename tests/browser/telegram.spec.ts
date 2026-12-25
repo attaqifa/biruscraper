@@ -18,6 +18,7 @@ test('pengingat Telegram ditautkan lewat tautan bot sekali pakai dan bisa diputu
 
   await page.goto('/?view=akun');
   const section = page.locator('.settings section', { has: page.getByRole('heading', { name: 'Pengingat Telegram' }) });
+  await section.getByRole('heading', { name: 'Pengingat Telegram' }).click();
   await section.getByRole('button', { name: 'Hubungkan Telegram' }).click();
   const open = section.getByRole('link', { name: 'Buka Telegram' });
   await expect(open).toHaveAttribute('href', 'https://t.me/BiruTestBot?start=' + 'c'.repeat(43));

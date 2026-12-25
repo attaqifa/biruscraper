@@ -1,12 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from 'react';
-import { ArrowRight, BookMarked, CalendarDays, ChevronDown, Eye, EyeOff, GraduationCap, LockKeyhole, Settings2 } from 'lucide-react';
+import { ArrowRight, BookMarked, CalendarDays, ChevronDown, Eye, EyeOff, GraduationCap, LockKeyhole, LogOut, School, Settings2 } from 'lucide-react';
 import { AgentAccess } from './agent-access';
 import { Agenda } from './agenda';
 import { Academics } from './academics';
 import { ConfirmAction } from './confirm-action';
 import { CourseLibrary } from './course-library';
+import { SettingRow } from './setting-row';
 import { TelegramReminders } from './telegram-reminders';
 import { ThemeSetting } from './theme-setting';
 import { type Snapshot } from './model';
@@ -34,7 +35,7 @@ const viewFromUrl = () => {
   return (Object.keys(slugs) as View[]).find(view => slug && slugs[view] === slug) ?? 'agenda';
 };
 const viewUrl = (view: View) => slugs[view] ? '?view=' + slugs[view] : location.pathname;
-const titles: Record<View, string> = { agenda: 'Agenda', materials: 'Materi & tugas', academics: 'Akademik', settings: 'Pengaturan akun' };
+const titles: Record<View, string> = { agenda: 'Agenda', materials: 'Materi & tugas', academics: 'Akademik', settings: 'Akun' };
 
 function Brand() {
   // Agenda rows: the dotted top row is the nearest deadline, later rows fade. Same drawing as icon.svg.
@@ -76,7 +77,7 @@ function Credentials({ link = false, busy, action }: { link?: boolean; busy: boo
     <label>NIM<input {...field('nim')} inputMode="numeric" autoComplete="username" pattern="[0-9]{1,30}" maxLength={30} placeholder="Masukkan NIM" required/></label>{note('nim')}
     <label>Kata sandi SIAKAD<span className="password"><input {...field('password')} type={visible ? 'text' : 'password'} autoComplete="current-password" maxLength={256} required placeholder="Masukkan kata sandi"/>
       <button type="button" className="eye" aria-label={visible ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'} onClick={() => show(!visible)}>{visible ? <EyeOff/> : <Eye/>}</button></span></label>{note('password')}
-    <label className="choice"><input type="checkbox" {...field('consent')} required={link}/><span><strong>Izinkan sinkronisasi</strong><small>Kata sandi disimpan terenkripsi agar agenda, presensi, dan KRS diperbarui otomatis.</small></span></label>{note('consent')}
+    <label className="choice"><input type="checkbox" {...field('consent')} required={link}/><span><strong>Izinkan sinkronisasi</strong><small>{!link && <b>Tanpa izin ini, agenda tidak akan terisi. </b>}Kata sandi disimpan terenkripsi agar agenda, presensi, dan nilai diperbarui otomatis.</small></span></label>{note('consent')}
     <button className="primary" disabled={busy}>{busy ? 'Memeriksa akun…' : link ? 'Hubungkan akun' : 'Masuk dengan SIAKAD'}<ArrowRight size={18}/></button>
   </form>;
 }
@@ -193,16 +194,19 @@ export default function Page() {
               <li>Dengan izin, NIM dan kata sandi dienkripsi (AES-256) sebelum disimpan dan hanya dibuka di server untuk membaca data dari SIAKAD dan Moodle.</li>
               <li>Putuskan koneksi di Akun kapan saja untuk menghapus kata sandi tersimpan. Data yang sudah terbaca tetap bisa dilihat.</li></ul></details></div></section> :
         view === 'settings' ? <section className="settings">
-          <h1>Pengaturan akun</h1>{warning}<section><h2>Koneksi SIAKAD</h2>
-          {snapshot.account.connection === 'connected' ? <><p>Kredensial tersimpan secara terenkripsi untuk memperbarui agenda, presensi, dan KRS.</p>
+          <h1>Akun</h1>{warning}
+          <SettingRow icon={School} title="SIAKAD" open={snapshot.account.connection !== 'connected'}
+            on={snapshot.account.connection === 'connected'} warn={snapshot.account.connection !== 'connected'}
+            status={snapshot.account.connection === 'connected' ? 'Terhubung' : snapshot.account.connection === 'reconnect' ? 'Perlu masuk ulang' : 'Belum terhubung'}>
+          {snapshot.account.connection === 'connected' ? <><p>Agenda, presensi, KRS, dan nilai diperbarui otomatis. Kata sandi tersimpan terenkripsi.</p>
             <ConfirmAction label="Putuskan koneksi" question="Putuskan koneksi SIAKAD?" confirm="Ya, putuskan koneksi" busy={busy}
-              detail="Kredensial tersimpan akan dihapus dan pembaruan dihentikan. Data terakhir tetap bisa dibaca." run={() => action({ action: 'disconnect' })}/></> :
-            <><p>{snapshot.account.connection === 'reconnect' ? 'SIAKAD meminta verifikasi ulang. Masukkan akun yang sama untuk melanjutkan.' : 'Hubungkan akun untuk memperbarui agenda, presensi, dan KRS.'}</p>
-              <Credentials link busy={busy} action={action}/></>}</section>
+              detail="Kata sandi tersimpan akan dihapus dan pembaruan dihentikan. Data terakhir tetap bisa dibaca." run={() => action({ action: 'disconnect' })}/></> :
+            <><p>{snapshot.account.connection === 'reconnect' ? 'SIAKAD meminta verifikasi ulang. Masukkan akun yang sama untuk melanjutkan.' : 'Hubungkan akun supaya agenda, presensi, KRS, dan nilai terisi.'}</p>
+              <Credentials link busy={busy} action={action}/></>}</SettingRow>
           <AgentAccess request={request} message={message}/>
           <TelegramReminders request={request} message={message}/>
           <ThemeSetting/>
-          <section><h2>Sesi perangkat</h2><p>Keluar mengakhiri sesi Biruscraper di perangkat ini.</p><ConfirmAction label="Keluar" question="Keluar dari perangkat ini?" confirm="Ya, keluar" busy={busy}
+          <section className="setting-exit"><LogOut size={20} aria-hidden="true"/><ConfirmAction label="Keluar" question="Keluar dari perangkat ini?" confirm="Ya, keluar" busy={busy}
             detail="Untuk membuka agenda lagi, masuk dengan akun SIAKAD." run={() => action({ action: 'logout' })}/></section></section> :
         <>{warning}{view === 'materials' ? <CourseLibrary snapshot={snapshot} openSettings={() => navigate('settings')}/>
           : view === 'academics'

@@ -16,7 +16,7 @@ export function mcpApi(env: NodeJS.ProcessEnv, database: typeof fetch = fetch, c
     const url = new URL(request.url);
     const token = url.searchParams.get('key') ?? bearer(request);
     if (!isAgentToken(token)) {
-      return reply(401, { error: 'Alamat konektor tidak valid. Salin alamat baru dari menu Akun → Akses asisten AI.' });
+      return reply(401, { error: 'Alamat konektor tidak valid. Salin alamat baru dari menu Akun → Asisten AI.' });
     }
     // Stateless: no standalone SSE stream (GET) and no sessions to end (DELETE).
     if (request.method !== 'POST') {

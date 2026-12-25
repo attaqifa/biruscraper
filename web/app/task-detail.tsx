@@ -19,6 +19,8 @@ async function assignmentRequest(id: string, signal?: AbortSignal, file?: string
   return response;
 }
 
+export const gradeLabel = (text: string) => ({ 'not graded': 'Belum dinilai', graded: 'Sudah dinilai' })[text.toLowerCase()] ?? text;
+
 export function TaskDetail({ task, href, openSettings }: { task: Task; href: string; openSettings?: () => void }) {
   const [detail, setDetail] = useState<Detail>();
   const [error, setError] = useState('');
@@ -48,9 +50,11 @@ export function TaskDetail({ task, href, openSettings }: { task: Task; href: str
     }
   }
 
+  const facts = [task.due_at && 'Tenggat ' + stamp(task.due_at), task.grading_text && gradeLabel(task.grading_text)].filter(Boolean);
   return <div className="task-detail">
     <div className="task-detail-source"><a href={href} target="_blank" rel="noreferrer">Buka di Moodle <ArrowUpRight aria-hidden="true" size={14}/></a>
       <small>Diperiksa {stamp(task.checked_at)}</small></div>
+    {!!facts.length && <p>{facts.join(' · ')}</p>}
     {openSettings ? <><p>Hubungkan akun SIAKAD untuk membaca instruksi dan mengunduh lampiran.</p>
       <button type="button" onClick={openSettings}>Buka pengaturan akun</button></> :
       error ? <><p role="alert">{error}</p><button type="button" onClick={() => { setError(''); setRetry(retry + 1); }}>Coba lagi</button></> :
